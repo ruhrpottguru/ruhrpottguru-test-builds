@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RuhrpottGuru Places Backend
  * Description: Persistenter Places-Katalog für Food, Highlights, Kultur und Aktivitäten sowie Spezial-Inventare für Büdchen und „Hier geht’s um die Wurst“ in der Metropole Ruhr. OSM wird nur für Import/Sync verwendet; Besucher lesen aus MySQL. Mit automatischem OSM-Rollback bis der Katalog vollständig validiert ist.
- * Version: 1.10.201
+ * Version: 1.10.202
  * Author: RuhrpottGuru
  * License: GPL-2.0-or-later
  */
@@ -179,7 +179,7 @@ final class RuhrpottGuru_Places_Backend {
     // 0-14 Tage alle 4 Stunden, 0-90 Tage taeglich, kompletter 0-365-Tage-
     // Master woechentlich. Laufende Master-/Supplemental-Wellen werden nie
     // abgebrochen; der Dispatcher wartet, bis der Event-Importpfad frei ist.
-    const VERSION = '1.10.201';
+    const VERSION = '1.10.202';
     const ACTIVITY_V2_SPEC_VERSION = '1.4';
     const SCHEMA_VERSION = '1.10.129';
     const OPTION_STATUS = 'rg_places_status';
@@ -2060,6 +2060,22 @@ final class RuhrpottGuru_Places_Backend {
         ));
     }
 
+    /** 1.10.202: "Duenne" Ortsseite = nur Name/Adresse/Kategorie, ohne Beschreibung, Bild, Kontakt, Website, Oeffnungszeiten, Wikipedia/Wikidata oder redaktionelle Ueberschreibung. Solche Seiten kommen nicht in die Sitemap und tragen noindex,follow (bleiben fuer Besucher erreichbar). Wird ein Ort angereichert, entfaellt die Markierung automatisch. Abschaltbar ueber Filter rg_place_thin_noindex. */
+    private function place_is_thin_v101202($row,$has_override=null) {
+        global $wpdb;
+        if(!is_array($row)||empty($row['id']))return false;
+        if(!apply_filters('rg_place_thin_noindex',true,$row))return false;
+        $cat=sanitize_key((string)($row['primary_category']??''));
+        if($cat==='buedchen'||!empty($row['_rg_buedchen_public']))return false;
+        foreach(array('website','phone','opening_hours','wikipedia','wikidata') as $k){if(trim((string)($row[$k]??''))!=='')return false;}
+        $raw=json_decode((string)($row['raw_tags']??''),true);
+        if(is_array($raw)){
+            foreach(array('description','description:de','image','image:url','wikimedia_commons','website','contact:website','url','phone','contact:phone','opening_hours','menu','email','contact:email') as $k){if(isset($raw[$k])&&trim((string)$raw[$k])!=='')return false;}
+        }
+        if($has_override===null)$has_override=(bool)$wpdb->get_var($wpdb->prepare("SELECT place_id FROM {$this->table('place_overrides')} WHERE place_id=%d AND status='active' LIMIT 1",(int)$row['id']));
+        return !$has_override;
+    }
+
     private function seo_public_place_category_v101096($row) {
         if(!is_array($row) || empty($row['active']) || (string)($row['lifecycle_status']??'active')!=='active')return '';
         $primary=sanitize_key((string)($row['primary_category']??''));
@@ -2188,7 +2204,7 @@ final class RuhrpottGuru_Places_Backend {
         return function_exists('esc_xml')?esc_xml((string)$value):htmlspecialchars((string)$value,ENT_XML1|ENT_QUOTES,'UTF-8');
     }
 
-    private function seo_sitemap_cache_key_v101096($kind) { return ($kind==='places'?'rg_seo_sitemap_v101172_':'rg_seo_sitemap_v101201_').sanitize_key($kind); }
+    private function seo_sitemap_cache_key_v101096($kind) { return ($kind==='places'?'rg_seo_sitemap_v101202_':'rg_seo_sitemap_v101201_').sanitize_key($kind); }
 
     private function seo_place_sitemap_entries_v101096() {
         $cached=get_transient($this->seo_sitemap_cache_key_v101096('places'));if(is_array($cached))return $cached;
@@ -2200,7 +2216,8 @@ final class RuhrpottGuru_Places_Backend {
             WHERE $public_where ORDER BY p.id ASC LIMIT 45000",ARRAY_A);
         foreach($buedchen_rows as $buedchen_row){$buedchen_row['_rg_buedchen_public']=1;$rows[]=$buedchen_row;}
         $out=array();
-        foreach($rows as $row){$cat=$this->seo_public_place_category_v101096($row);if($cat==='')continue;$out[]=array('loc'=>$this->seo_place_url_v101096((int)$row['id'],(string)$row['name'],(string)$row['city']),'lastmod'=>(string)($row['updated_at']??''));}
+        $override_ids=array_flip(array_map('intval',(array)$wpdb->get_col("SELECT place_id FROM {$this->table('place_overrides')} WHERE status='active'")));
+        foreach($rows as $row){$cat=$this->seo_public_place_category_v101096($row);if($cat==='')continue;if($this->place_is_thin_v101202($row,isset($override_ids[(int)$row['id']])))continue;$out[]=array('loc'=>$this->seo_place_url_v101096((int)$row['id'],(string)$row['name'],(string)$row['city']),'lastmod'=>(string)($row['updated_at']??''));}
         set_transient($this->seo_sitemap_cache_key_v101096('places'),$out,6*HOUR_IN_SECONDS);return $out;
     }
 
@@ -2353,7 +2370,8 @@ final class RuhrpottGuru_Places_Backend {
 
     private function seo_render_detail_html_v101096($data) {
         $title=trim((string)($data['title']??''));$seo_title=trim((string)($data['seo_title']??$title));if($seo_title==='')$seo_title=$title;$desc=$this->share_trim_description((string)($data['description']??''),'Entdecke diesen Ort bei '.get_bloginfo('name').'.');
-        $canonical=esc_url_raw((string)($data['canonical']??''));$image=esc_url_raw((string)($data['image']??''));$label=(string)($data['label']??'PottFuchs-Tipp');
+        $canonical=esc_url_raw((string)($data['canonical']??''));
+        $robots_meta=!empty($data['noindex'])?'<meta name="robots" content="noindex,follow">':'';$image=esc_url_raw((string)($data['image']??''));$label=(string)($data['label']??'PottFuchs-Tipp');
         $city=$this->seo_detail_value_v101148($data['city']??'');$address=$this->seo_detail_value_v101148($data['address']??'');$hours=$this->seo_detail_value_v101148($data['hours']??'');$when=$this->seo_detail_value_v101148($data['when']??'');
         $website=esc_url_raw((string)($data['website']??''));$ticket=esc_url_raw((string)($data['ticket_url']??''));$route=esc_url_raw((string)($data['route_url']??''));$overview=esc_url_raw((string)($data['overview_url']??home_url('/')));$venue=$this->seo_detail_value_v101148($data['venue']??'');$menu=esc_url_raw((string)($data['menu_url']??''));$reservation=esc_url_raw((string)($data['reservation_url']??''));$program=esc_url_raw((string)($data['program_url']??''));$start_iso=trim((string)($data['start_iso']??''));$end_iso=trim((string)($data['end_iso']??''));$price=$this->seo_detail_value_v101148($data['price']??'');$organizers=is_array($data['organizers']??null)?$data['organizers']:array();$participants=is_array($data['participants']??null)?$data['participants']:array();
         $schema=is_array($data['schema']??null)?$data['schema']:array();$schema_json=wp_json_encode($schema,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
@@ -2373,8 +2391,8 @@ final class RuhrpottGuru_Places_Backend {
             // logo source, burger drawer, WordPress menu data and footer hooks.
             // get_header/get_footer are the SAME entry points used on WP pages:
             // no parallel Header/Footer, no shadow WordPress page or redirect.
-            $canonical_head = static function () use ($title, $seo_title, $desc, $canonical, $image, $schema_json, $esc, $bootstrap_json, $past_css) {
-                echo '<title>'.esc_html($seo_title.' | '.get_bloginfo('name')).'</title><meta name="description" content="'.$esc($desc).'"><link rel="canonical" href="'.$esc($canonical).'">';
+            $canonical_head = static function () use ($title, $seo_title, $desc, $canonical, $image, $schema_json, $esc, $bootstrap_json, $past_css, $robots_meta) {
+                echo '<title>'.esc_html($seo_title.' | '.get_bloginfo('name')).'</title><meta name="description" content="'.$esc($desc).'"><link rel="canonical" href="'.$esc($canonical).'">'.$robots_meta;
                 echo '<meta property="og:locale" content="de_DE"><meta property="og:type" content="website"><meta property="og:site_name" content="'.esc_attr(get_bloginfo('name')).'"><meta property="og:title" content="'.$esc($title).'"><meta property="og:description" content="'.$esc($desc).'"><meta property="og:url" content="'.$esc($canonical).'">';
                 if ($image !== '') echo '<meta property="og:image" content="'.$esc($image).'"><meta property="og:image:secure_url" content="'.$esc($image).'">';
                 echo '<meta name="twitter:card" content="'.($image !== '' ? 'summary_large_image' : 'summary').'"><meta name="twitter:title" content="'.$esc($title).'"><meta name="twitter:description" content="'.$esc($desc).'">';
@@ -2412,7 +2430,7 @@ final class RuhrpottGuru_Places_Backend {
         }
         if($direct_token!=='' && shortcode_exists('ruhrpott_app')){
             echo '<!doctype html><html lang="de"><head><meta charset="'.esc_attr(get_bloginfo('charset')).'"><meta name="viewport" content="width=device-width,initial-scale=1">';
-            echo '<title>'.esc_html($seo_title.' | '.get_bloginfo('name')).'</title><meta name="description" content="'.$esc($desc).'"><link rel="canonical" href="'.$esc($canonical).'">';
+            echo '<title>'.esc_html($seo_title.' | '.get_bloginfo('name')).'</title><meta name="description" content="'.$esc($desc).'"><link rel="canonical" href="'.$esc($canonical).'">'.$robots_meta;
             echo '<meta property="og:locale" content="de_DE"><meta property="og:type" content="website"><meta property="og:site_name" content="'.esc_attr(get_bloginfo('name')).'"><meta property="og:title" content="'.$esc($title).'"><meta property="og:description" content="'.$esc($desc).'"><meta property="og:url" content="'.$esc($canonical).'">';
             if($image!=='')echo '<meta property="og:image" content="'.$esc($image).'"><meta property="og:image:secure_url" content="'.$esc($image).'">';
             echo '<meta name="twitter:card" content="'.($image!==''?'summary_large_image':'summary').'"><meta name="twitter:title" content="'.$esc($title).'"><meta name="twitter:description" content="'.$esc($desc).'">';if($image!=='')echo '<meta name="twitter:image" content="'.$esc($image).'">';
@@ -2434,7 +2452,7 @@ final class RuhrpottGuru_Places_Backend {
             echo '</body></html>';exit;
         }
         echo '<!doctype html><html lang="de"><head><meta charset="'.esc_attr(get_bloginfo('charset')).'"><meta name="viewport" content="width=device-width,initial-scale=1">';
-        echo '<title>'.esc_html($seo_title.' | '.get_bloginfo('name')).'</title><meta name="description" content="'.$esc($desc).'"><link rel="canonical" href="'.$esc($canonical).'">';
+        echo '<title>'.esc_html($seo_title.' | '.get_bloginfo('name')).'</title><meta name="description" content="'.$esc($desc).'"><link rel="canonical" href="'.$esc($canonical).'">'.$robots_meta;
         echo '<meta property="og:locale" content="de_DE"><meta property="og:type" content="website"><meta property="og:site_name" content="'.esc_attr(get_bloginfo('name')).'"><meta property="og:title" content="'.$esc($title).'"><meta property="og:description" content="'.$esc($desc).'"><meta property="og:url" content="'.$esc($canonical).'">';
         if($image!=='')echo '<meta property="og:image" content="'.$esc($image).'"><meta property="og:image:secure_url" content="'.$esc($image).'">';
         echo '<meta name="twitter:card" content="'.($image!==''?'summary_large_image':'summary').'"><meta name="twitter:title" content="'.$esc($title).'"><meta name="twitter:description" content="'.$esc($desc).'">';if($image!=='')echo '<meta name="twitter:image" content="'.$esc($image).'">';
@@ -2469,7 +2487,7 @@ final class RuhrpottGuru_Places_Backend {
             $elements=$this->rows_to_elements(array($row));if(!$elements)$this->seo_render_not_found_v101096();$tags=(array)($elements[0]['tags']??array());$cat=(string)($row['_rg_response_category']??$row['primary_category']);$title=(string)$row['name'];$city=(string)$row['city'];$address=trim(implode(' ',array_filter(array((string)$row['street'],(string)$row['house_number'],(string)$row['postcode'],$city))));$image=(string)($tags['image:url']??($tags['image']??($tags['wikimedia_commons']??'')));if($image===''){$_raw_tags=json_decode((string)($row['raw_tags']??''),true);if(is_array($_raw_tags))$image=(string)($_raw_tags['image:url']??($_raw_tags['image']??($_raw_tags['wikimedia_commons']??'')));}if(stripos($image,'File:')===0)$image='https://commons.wikimedia.org/wiki/Special:FilePath/'.rawurlencode(substr($image,5)).'?width=1600';elseif($image!==''&&!preg_match('#^https?://#i',$image))$image='';$hours=(string)($tags['opening_hours']??'');$type=$this->seo_place_type_label_v101140($row,$tags,$cat);$source_desc=(string)($tags['description']??($tags['description:de']??''));$desc=$this->seo_place_description_v101140($title,$type,$city,$address,$hours,$source_desc);$code=$this->share_category_code($cat);$open=add_query_arg(array('rg_open'=>'p'.(int)$row['id'],'rgc'=>$code),home_url('/'));
             $postal=array('@type'=>'PostalAddress');if($row['street']!=='')$postal['streetAddress']=trim($row['street'].' '.$row['house_number']);if($row['postcode']!=='')$postal['postalCode']=$row['postcode'];if($city!=='')$postal['addressLocality']=$city;$schema=array('@context'=>'https://schema.org','@type'=>'Place','name'=>$title,'url'=>$canonical,'mainEntityOfPage'=>$canonical,'description'=>$this->share_trim_description($desc));if($image!=='')$schema['image']=$image;if(count($postal)>1)$schema['address']=$postal;if($row['lat']!==null&&$row['lng']!==null)$schema['geo']=array('@type'=>'GeoCoordinates','latitude'=>(float)$row['lat'],'longitude'=>(float)$row['lng']);$same_as=array();foreach(array((string)($row['website']??''),(string)($row['wikipedia']??'')) as $u){$u=esc_url_raw($u);if($u!=='')$same_as[]=$u;}if(!empty($row['wikidata'])&&preg_match('/^Q\d+$/i',(string)$row['wikidata']))$same_as[]='https://www.wikidata.org/wiki/'.strtoupper((string)$row['wikidata']);$same_as=array_values(array_unique($same_as));if($same_as)$schema['sameAs']=$same_as;
             $route='';if($row['lat']!==null&&$row['lng']!==null)$route='https://www.google.com/maps/search/?api=1&query='.rawurlencode((string)$row['lat'].','.(string)$row['lng']);elseif($address!=='')$route='https://www.google.com/maps/search/?api=1&query='.rawurlencode($address);$website=esc_url_raw((string)($tags['website']??($row['website']??'')));$menu=esc_url_raw((string)($tags['menu']??''));$reservation=esc_url_raw((string)($tags['reservation:website']??''));$overview=home_url($cat==='buedchen'?'/buedchen-radar/':'/');
-            $this->seo_render_detail_html_v101096(array('title'=>$title,'seo_title'=>((int)$row['id']===16936 ? 'Zum Schwarzen Essen' : $title),'description'=>$desc,'full_description'=>$source_desc,'canonical'=>$canonical,'image'=>$image,'label'=>$type,'city'=>$city,'address'=>$address,'hours'=>$hours,'website'=>$website,'menu_url'=>$menu,'reservation_url'=>$reservation,'route_url'=>$route,'overview_url'=>$overview,'schema'=>$schema,'direct_token'=>'p'.(int)$row['id'],'direct_category'=>$cat,'direct_element'=>$cat==='buedchen'?$elements[0]:null));
+            $thin_noindex=$this->place_is_thin_v101202($row);if($thin_noindex&&!headers_sent())header('X-Robots-Tag: noindex, follow',true);$this->seo_render_detail_html_v101096(array('noindex'=>$thin_noindex,'title'=>$title,'seo_title'=>((int)$row['id']===16936 ? 'Zum Schwarzen Essen' : $title),'description'=>$desc,'full_description'=>$source_desc,'canonical'=>$canonical,'image'=>$image,'label'=>$type,'city'=>$city,'address'=>$address,'hours'=>$hours,'website'=>$website,'menu_url'=>$menu,'reservation_url'=>$reservation,'route_url'=>$route,'overview_url'=>$overview,'schema'=>$schema,'direct_token'=>'p'.(int)$row['id'],'direct_category'=>$cat,'direct_element'=>$cat==='buedchen'?$elements[0]:null));
         }
         if(preg_match('#^veranstaltung/(\d+)(?:/([^/]+))?(?:/([^/]+))?/?$#iu',$path,$m)){
             $row=$this->seo_public_event_row_v101096((int)$m[1]);if(!$row)$this->seo_render_not_found_v101096();$canonical=$this->seo_event_url_v101096((int)$row['id'],(string)$row['title'],(string)$row['city']);$expected=trim((string)wp_parse_url($canonical,PHP_URL_PATH),'/');$home=trim((string)wp_parse_url(home_url('/'),PHP_URL_PATH),'/');if($home!==''&&strpos($expected,$home.'/')===0)$expected=substr($expected,strlen($home)+1);if($path!==$expected){wp_safe_redirect($canonical,301);exit;}

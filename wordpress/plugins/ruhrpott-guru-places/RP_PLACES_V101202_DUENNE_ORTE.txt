@@ -1,0 +1,1 @@
+1.10.202 (26.11.2026): Orte ohne Inhalt (kein Beschreibungstext, Bild, Kontakt, Website, Oeffnungszeiten, Wikipedia/Wikidata, Override) -> nicht in Orte-Sitemap, noindex,follow. Filter rg_place_thin_noindex zum Abschalten. Basis 1.10.201.
