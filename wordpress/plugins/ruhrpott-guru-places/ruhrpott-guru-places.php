@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RuhrpottGuru Places Backend
  * Description: Persistenter Places-Katalog für Food, Highlights, Kultur und Aktivitäten sowie Spezial-Inventare für Büdchen und „Hier geht’s um die Wurst“ in der Metropole Ruhr. OSM wird nur für Import/Sync verwendet; Besucher lesen aus MySQL. Mit automatischem OSM-Rollback bis der Katalog vollständig validiert ist.
- * Version: 1.10.196
+ * Version: 1.10.200
  * Author: RuhrpottGuru
  * License: GPL-2.0-or-later
  */
@@ -179,7 +179,7 @@ final class RuhrpottGuru_Places_Backend {
     // 0-14 Tage alle 4 Stunden, 0-90 Tage taeglich, kompletter 0-365-Tage-
     // Master woechentlich. Laufende Master-/Supplemental-Wellen werden nie
     // abgebrochen; der Dispatcher wartet, bis der Event-Importpfad frei ist.
-    const VERSION = '1.10.196';
+    const VERSION = '1.10.200';
     const ACTIVITY_V2_SPEC_VERSION = '1.4';
     const SCHEMA_VERSION = '1.10.129';
     const OPTION_STATUS = 'rg_places_status';
@@ -284,6 +284,7 @@ final class RuhrpottGuru_Places_Backend {
         add_action('init', array($this, 'ensure_halloween_2026_editorial_v101097'), 24);
         add_action(self::EVENT_NIGHTLY_HOOK, array($this, 'cron_events_nightly_refresh'));
         add_action(self::EVENT_NIGHTLY_BATCH_HOOK, array($this, 'cron_events_nightly_refresh_batch'));
+        add_action('rg_events_stale_alert_v101198', array($this, 'cron_events_stale_alert_v101198'));
         add_action(self::EVENT_HOT_HOOK, array($this, 'cron_events_hot_refresh_v101101'));
         add_action(self::EVENT_PLAN_HOOK, array($this, 'cron_events_plan_refresh_v101101'));
         add_action(self::EVENT_TIER_BATCH_HOOK, array($this, 'cron_events_tier_refresh_batch_v101101'));
@@ -530,6 +531,7 @@ final class RuhrpottGuru_Places_Backend {
     }
 
     public static function deactivate() {
+        wp_clear_scheduled_hook('rg_events_stale_alert_v101198');
         $timestamp = wp_next_scheduled(self::CRON_HOOK);
         if ($timestamp) {
             wp_unschedule_event($timestamp, self::CRON_HOOK);
@@ -1631,6 +1633,8 @@ final class RuhrpottGuru_Places_Backend {
     }
 
     private function ensure_events_nightly_cron() {
+        // 1.10.198: taegliche Pruefung mit E-Mail-Warnung (nur lesend, siehe cron_events_stale_alert_v101198).
+        if(!wp_next_scheduled('rg_events_stale_alert_v101198'))wp_schedule_event(time()+HOUR_IN_SECONDS,'daily','rg_events_stale_alert_v101198');
         // Migrate the historical daily 03:00 full import to one weekly full
         // reconciliation. A running batch uses EVENT_NIGHTLY_BATCH_HOOK and is
         // deliberately not touched by this scheduling migration.
@@ -5272,7 +5276,7 @@ final class RuhrpottGuru_Places_Backend {
         }
         if($component&&!$has_wikipedia&&!$has_wikidata&&$tourism!=='attraction')return null;
         if($generic_memorial&&!$has_wikipedia&&!$has_wikidata&&!$has_heritage)return null;
-        if($religious&&!($tourism==='attraction'&&($has_wikidata||$has_wikipedia)&&$has_heritage))return null;
+        if($religious&&!(($tourism==='attraction'&&($has_wikidata||$has_wikipedia)&&$has_heritage)||($has_wikidata&&$has_heritage)))return null;
         if($generic_museum&&$tourism!=='attraction'&&!$has_wikipedia&&!$has_wikidata)return null;
         if(in_array($leisure,array('park','garden','nature_reserve'),true)&&!$significant_nature&&!$viewpoint)return null;
         if($tourism==='artwork'&&!$urban_art&&!$has_wikidata&&!$has_wikipedia)return null;
@@ -6417,7 +6421,7 @@ final class RuhrpottGuru_Places_Backend {
                  WHERE status='complete'
                    AND (last_synced_at IS NULL OR last_synced_at < %s)
                    AND (locked_until IS NULL OR locked_until < %s)
-                 ORDER BY attempts ASC, COALESCE(last_synced_at,'2000-01-01') ASC, slug ASC LIMIT 1",
+                 ORDER BY (SELECT COUNT(*) FROM {$wpdb->options} rgo WHERE rgo.option_name = CONCAT('rg_places_sync_parts_v101200_', slug)) DESC, attempts ASC, COALESCE(last_synced_at,'2000-01-01') ASC, slug ASC LIMIT 1",
                 $cutoff, $now
             ), ARRAY_A);
         } else {
@@ -10396,6 +10400,56 @@ RuhrpottGuru";
         }
     }
 
+    /**
+     * 1.10.200: Zwischenspeicher fuer fertige Teilabfragen (Overpass) je Kommune.
+     * Ein Lauf braucht 4 Teile, die alle gelingen muessen. Bisher begann jeder Lauf nach einem Fehler wieder bei Teil 1.
+     * Jetzt wird jeder erfolgreich geladene Teil sofort gespeichert und beim naechsten Versuch uebersprungen.
+     * Reiner Zwischenspeicher (Option, autoload=no, komprimiert, max. 12 h gueltig). Der Import selbst, die Abfragen, die Server-Kette,
+     * Locks, Cooldowns und die Aktivierung eines Snapshots (mark_missing/reconcile) bleiben unveraendert und laufen nur nach vollstaendigem Erfolg.
+     */
+    private function sync_part_cache_name_v101200($slug) {
+        return 'rg_places_sync_parts_v101200_' . substr(sanitize_key((string) $slug), 0, 80);
+    }
+
+    private function sync_part_cache_load_v101200($slug) {
+        $data = get_option($this->sync_part_cache_name_v101200($slug), array());
+        if (!is_array($data) || empty($data['saved']) || (time() - (int) $data['saved']) > 12 * HOUR_IN_SECONDS || empty($data['parts']) || !is_array($data['parts'])) {
+            if (!empty($data)) delete_option($this->sync_part_cache_name_v101200($slug));
+            return array();
+        }
+        return $data['parts'];
+    }
+
+    private function sync_part_cache_get_v101200($parts, $part_index, $query) {
+        if (!isset($parts[$part_index]) || !is_array($parts[$part_index])) return null;
+        $entry = $parts[$part_index];
+        if (!isset($entry['qh'], $entry['z']) || (string) $entry['qh'] !== md5((string) $query)) return null;
+        $raw = base64_decode((string) $entry['z'], true);
+        if ($raw === false || !function_exists('gzuncompress')) return null;
+        $json = @gzuncompress($raw);
+        if ($json === false) return null;
+        $elements = json_decode($json, true);
+        return is_array($elements) ? $elements : null;
+    }
+
+    private function sync_part_cache_put_v101200($slug, $part_index, $query, $elements) {
+        if (!function_exists('gzcompress') || !is_array($elements)) return;
+        $name = $this->sync_part_cache_name_v101200($slug);
+        $data = get_option($name, array());
+        if (!is_array($data) || empty($data['saved']) || (time() - (int) $data['saved']) > 12 * HOUR_IN_SECONDS || empty($data['parts']) || !is_array($data['parts'])) {
+            $data = array('saved' => time(), 'parts' => array());
+        }
+        $json = wp_json_encode($elements);
+        if (!is_string($json) || $json === '') return;
+        $data['parts'][(int) $part_index] = array('qh' => md5((string) $query), 'z' => base64_encode(gzcompress($json, 6)));
+        $data['saved'] = time();
+        update_option($name, $data, false);
+    }
+
+    private function sync_part_cache_clear_v101200($slug) {
+        delete_option($this->sync_part_cache_name_v101200($slug));
+    }
+
     private function server_sync_municipality($municipality, $run_type) {
         global $wpdb;
         $runs = $this->table('places_sync_runs');
@@ -10413,9 +10467,13 @@ RuhrpottGuru";
         $last_error = 'No provider attempted';
         $merged=array();
         $all_parts_ok=true;
+        $cached_parts_v101200 = $this->sync_part_cache_load_v101200($municipality['slug']);
+        $progress_v101200 = false;
         foreach ($queries as $part_index=>$query) {
             $part_payload=null;
-            foreach ($providers as $provider) {
+            $from_cache_v101200 = $this->sync_part_cache_get_v101200($cached_parts_v101200, $part_index, $query);
+            if (is_array($from_cache_v101200)) $part_payload = $from_cache_v101200;
+            if (!is_array($part_payload)) foreach ($providers as $provider) {
                 $response = wp_remote_post($provider, array(
                     'timeout'=>22,'redirection'=>2,
                     'headers'=>array('Content-Type'=>'application/x-www-form-urlencoded; charset=UTF-8','User-Agent'=>'RuhrpottGuru-Places/1.2.6 (+https://www.ruhrpottguru.de/)'),
@@ -10432,6 +10490,8 @@ RuhrpottGuru";
                     continue;
                 }
                 $part_payload=$payload['elements'];
+                $this->sync_part_cache_put_v101200($municipality['slug'], $part_index, $query, $part_payload);
+                $progress_v101200 = true;
                 break;
             }
             if (!is_array($part_payload)) {
@@ -10463,14 +10523,20 @@ RuhrpottGuru";
                     'status'=>'success','raw_count'=>count($elements),'imported_count'=>$stats['accepted'],
                     'message'=>'3-part Overpass sync','finished_at'=>$now
                 ), array('id'=>$run_id));
+                $this->sync_part_cache_clear_v101200($municipality['slug']);
                 $this->maybe_finalize_catalog();
                 if (get_option(self::OPTION_STATUS) === 'ready') $this->maybe_refresh_osm_export();
                 return true;
             }
             $last_error='Suspiciously small merged server import';
+            $this->sync_part_cache_clear_v101200($municipality['slug']);
         }
         $preserve = ($run_type === 'refresh');
         $this->mark_municipality_error($municipality['slug'], $last_error, $preserve);
+        if ($progress_v101200) {
+            // 1.10.200: Es wurde mindestens ein neuer Teil gespeichert -> nicht 5-60 Min Cooldown, sondern nach 2 Min wieder faellig.
+            $wpdb->update($this->table('places_municipalities'), array('locked_until'=>gmdate('Y-m-d H:i:s', time() + 120)), array('slug'=>$municipality['slug']));
+        }
         if ($run_id) $wpdb->update($runs, array('status'=>'failed','message'=>$last_error,'finished_at'=>current_time('mysql', true)), array('id'=>$run_id));
         return false;
     }
@@ -15032,6 +15098,20 @@ RuhrpottGuru";
      */
     public function cron_events_tier_dispatch_v101101() {
         $queue=get_option(self::EVENT_TIER_QUEUE,array());if(!is_array($queue)||!$queue)return;
+        // 1.10.198: Manuelle Einzelsteuerung laeuft nach 24 Stunden von selbst ab (aenderbar per
+        // Konstante RPG_EVENT_MANUAL_MODE_MAX_HOURS, 0 = nie). Gleiche Wirkung wie der Button
+        // "Automatik wieder aktivieren"; eine bewusste Zusatzfeed-Pause bleibt unveraendert.
+        if(get_option('rg_events_operator_manual_mode_v101185',false)){
+            $maxHours=defined('RPG_EVENT_MANUAL_MODE_MAX_HOURS')?(int)RPG_EVENT_MANUAL_MODE_MAX_HOURS:24;
+            $since=(int)get_option('rg_events_operator_manual_since_v101198',0);
+            if($since<=0){update_option('rg_events_operator_manual_since_v101198',time(),false);}
+            elseif($maxHours>0&&time()-$since>$maxHours*HOUR_IN_SECONDS){
+                update_option('rg_events_operator_manual_mode_v101185',false,false);
+                delete_option('rg_events_operator_manual_since_v101198');
+                update_option('rg_events_operator_selected_tier_v101185','',false);
+                update_option('rg_events_manual_mode_auto_ended_v101198',current_time('mysql'),false);
+            }
+        }
         // Operator mode holds scheduled jobs until one explicitly selected tier is dispatched.
         $manual=(bool)get_option('rg_events_operator_manual_mode_v101185',false);
         $selected=(string)get_option('rg_events_operator_selected_tier_v101185','');
@@ -17662,11 +17742,13 @@ RuhrpottGuru";
         $action=isset($_POST['control_action'])?sanitize_key(wp_unslash($_POST['control_action'])):'';
         if($action==='manual_mode'){
             update_option('rg_events_operator_manual_mode_v101185',true,false);
+            update_option('rg_events_operator_manual_since_v101198',time(),false);
             update_option('rg_events_operator_selected_tier_v101185','',false);
             update_option('rg_events_supplemental_operator_pause_v101183',true,false);
             wp_schedule_single_event(time()+2,self::EVENT_SUPPLEMENTAL_BATCH_HOOK);
         } elseif($action==='automatic_mode'){
             update_option('rg_events_operator_manual_mode_v101185',false,false);
+            delete_option('rg_events_operator_manual_since_v101198');
             update_option('rg_events_operator_selected_tier_v101185','',false);
             // Do not resume a deliberately paused supplemental feed implicitly.
             $this->event_sync_schedule_dispatch_v101101(3);
@@ -17746,6 +17828,108 @@ RuhrpottGuru";
         echo '</div></article>';
     }
 
+    /**
+     * 1.10.199: Taegliche Momentaufnahme der kommenden Events je Stadt (nur lesend, eine
+     * Abfrage). Dient ausschliesslich dem Trendvergleich fuer die Warnung bei starkem Rueckgang.
+     */
+    private function event_city_snapshot_take_v101199() {
+        global $wpdb;
+        $events=$this->table('events');$now=current_time('mysql');
+        $until=gmdate('Y-m-d H:i:s',strtotime($now.' +60 days'));
+        $rows=$wpdb->get_results($wpdb->prepare(
+            "SELECT city,COUNT(*) AS n FROM $events
+             WHERE status='active' AND city<>'' AND (end_at>=%s OR (end_at IS NULL AND start_at>=%s)) AND start_at<=%s
+             GROUP BY city HAVING n>=5",$now,$now,$until),ARRAY_A);
+        if(!is_array($rows))return;
+        $today=array();foreach($rows as $r)$today[(string)$r['city']]=(int)$r['n'];
+        if(!$today)return;
+        $snaps=get_option('rg_events_city_counts_v101199',array());if(!is_array($snaps))$snaps=array();
+        $snaps[wp_date('Y-m-d')]=$today;krsort($snaps);$snaps=array_slice($snaps,0,14,true);
+        update_option('rg_events_city_counts_v101199',$snaps,false);
+    }
+
+    /**
+     * 1.10.199: Gesammelte Zusatzwarnungen (nur Lesen). Wird von Mail und Importzentrale genutzt.
+     * 1) starker Rueckgang der Eventzahl einer Stadt, 2) fehlgeschlagene Event-Laeufe,
+     * 3) Places-/OSM-Aktualisierung veraltet, 4) Oeffnungszeiten-Audit haengt.
+     * Bewusst nicht gemeldet: Bild-Dubletten-Lauf und Event-Ort-Upgrade (laut Projekt absichtlich pausiert).
+     */
+    private function event_health_extra_v101199() {
+        global $wpdb;$problems=array();$now=time();
+        // 1) Eventzahl je Stadt (Vergleich mit Median der Vortage)
+        $snaps=get_option('rg_events_city_counts_v101199',array());
+        if(is_array($snaps)&&count($snaps)>=3){
+            krsort($snaps);$dates=array_keys($snaps);$latest=$snaps[$dates[0]];$prev=array_slice($snaps,1,7);
+            $drops=array();
+            foreach($latest as $city=>$n){
+                $hist=array();foreach($prev as $d)if(isset($d[$city]))$hist[]=(int)$d[$city];
+                if(count($hist)<2)continue;sort($hist);$median=$hist[(int)floor((count($hist)-1)/2)];
+                if($median>=20&&$n<0.6*$median)$drops[$city]=array($n,$median);
+            }
+            foreach($prev as $d)foreach($d as $city=>$n)if(!isset($latest[$city])&&$n>=20)$drops[$city]=array(0,$n);
+            uasort($drops,function($a,$b){return ($b[1]-$b[0])<=>($a[1]-$a[0]);});
+            foreach(array_slice($drops,0,10,true) as $city=>$v)$problems[]='Eventzahl '.$city.' stark gefallen: aktuell '.$v[0].' (kommende 60 Tage), sonst etwa '.$v[1].'.';
+        }
+        // 2) Fehlgeschlagene Event-Laeufe
+        $snap=$this->event_control_snapshot_v101183();
+        foreach(array('hot_plan'=>'Kurz-/Planungsrefresh','master'=>'365-Tage-Master','supplemental'=>'53-Städte-Zusatzfeed','selm'=>'Selm-Kalender') as $key=>$label){
+            $st=(array)($snap['states'][$key]??array());$status=(string)($st['status']??'');
+            if(in_array($status,array('failed','finished_with_errors'),true))$problems[]=$label.': Status „'.$status.'“'.(!empty($st['last_error'])?' – '.mb_substr((string)$st['last_error'],0,120):'').'.';
+        }
+        // 3) Places / OSM (taegliche Aktualisierung je Kommune)
+        if(get_option(self::OPTION_STATUS)==='ready'){
+            $tbl=$this->table('places_municipalities');
+            $cut=gmdate('Y-m-d H:i:s',$now-3*DAY_IN_SECONDS);
+            $old=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $tbl WHERE status='complete' AND (last_synced_at IS NULL OR last_synced_at<%s)",$cut));
+            $bad=(int)$wpdb->get_var("SELECT COUNT(*) FROM $tbl WHERE status='failed'");
+            if($old>0)$problems[]='Places/OSM: '.$old.' Kommune(n) seit mehr als 3 Tagen nicht aktualisiert (normal: täglich).';
+            if($bad>0)$problems[]='Places/OSM: '.$bad.' Kommune(n) mit Status „failed“.';
+        }
+        // 4) Oeffnungszeiten-Audit laeuft, aber ohne Fortschritt
+        $oh=get_option('rg_opening_hours_audit_state_v1108',array());
+        if(is_array($oh)&&($oh['status']??'')==='running'){
+            $ts=0;foreach(array('heartbeat_at','heartbeat','updated_at','last_progress_at','last_tick_at','started_at') as $f){if(!empty($oh[$f])){$t=is_numeric($oh[$f])?(int)$oh[$f]:strtotime((string)$oh[$f]);if($t&&$t>$ts)$ts=$t;}}
+            if($ts&&$now-$ts>2*DAY_IN_SECONDS)$problems[]='Öffnungszeiten-Audit steht auf „läuft“, ohne Fortschritt seit '.(int)floor(($now-$ts)/DAY_IN_SECONDS).' Tagen.';
+        }
+        return $problems;
+    }
+
+    /**
+     * 1.10.198: E-Mail-Warnung, wenn ein Event-Import laenger als 2 Tage stillsteht.
+     * Nur lesend: prueft Statusoptionen, aendert keinen Import, keine Eventdaten.
+     * Empfaenger: Konstante RPG_EVENT_ALERT_EMAIL, sonst die WordPress-Admin-Adresse.
+     * Hoechstens eine Mail pro 24 Stunden; Abschalten mit RPG_EVENT_ALERT_EMAIL = ''.
+     */
+    public function cron_events_stale_alert_v101198() {
+        $to=defined('RPG_EVENT_ALERT_EMAIL')?(string)RPG_EVENT_ALERT_EMAIL:(string)get_option('admin_email','');
+        $this->event_city_snapshot_take_v101199();
+        if($to===''||!is_email($to))return;
+        $last=(int)get_option('rg_events_stale_alert_last_sent_v101198',0);
+        if($last>0&&time()-$last<DAY_IN_SECONDS-300)return;
+        $now=time();$limit=2*DAY_IN_SECONDS;$problems=array();
+        $age=function($ts){return (int)floor((time()-$ts)/DAY_IN_SECONDS);};
+        $tierDone=get_option('rg_events_tier_last_complete_v101101',array());
+        $tierTs=is_array($tierDone)&&!empty($tierDone['finished_at'])?strtotime((string)$tierDone['finished_at']):0;
+        if(!$tierTs||$now-$tierTs>$limit)$problems[]='Kurz-/Planungsrefresh (0–90 Tage): letzter Abschluss '.($tierTs?'vor '.$age($tierTs).' Tagen':'nicht erfasst').' (normal: alle 4 Stunden bzw. täglich).';
+        $masterTs=(int)get_option('rg_events_last_complete_nightly_at',0);
+        if(!$masterTs||$now-$masterTs>9*DAY_IN_SECONDS)$problems[]='365-Tage-Master: letzter Abschluss '.($masterTs?'vor '.$age($masterTs).' Tagen':'nicht erfasst').' (normal: einmal pro Woche, sonntags 03:00 Uhr).';
+        if(get_option('rg_events_operator_manual_mode_v101185',false)){
+            $since=(int)get_option('rg_events_operator_manual_since_v101198',0);
+            if($since>0&&$now-$since>$limit)$problems[]='Manuelle Einzelsteuerung ist seit '.$age($since).' Tagen aktiv, geplante Läufe starten nicht von selbst.';
+        }
+        $snap=$this->event_control_snapshot_v101183();
+        foreach((array)($snap['states']??array()) as $key=>$st){
+            if(!is_array($st)||($st['status']??'')!=='running')continue;
+            $ts=0;foreach(array('last_progress_at','last_worker_at','started_at') as $f){if(!empty($st[$f])){$t=strtotime((string)$st[$f]);if($t&&$t>$ts)$ts=$t;}}
+            if($ts&&$now-$ts>$limit)$problems[]='Worker „'.$key.'“ steht auf „läuft“, ohne Fortschritt seit '.$age($ts).' Tagen.';
+        }
+        foreach($this->event_health_extra_v101199() as $extraMsg)$problems[]=$extraMsg;
+        if(!$problems)return;
+        $site=wp_specialchars_decode((string)get_option('blogname','PottFuchs'),ENT_QUOTES);
+        $body="Hallo,\n\nin der Event-Verarbeitung von ".$site." gibt es Auffälligkeiten (Stillstand über 2 Tage, Fehler oder starker Rückgang):\n\n- ".implode("\n- ",$problems)."\n\nPrüfen unter: ".admin_url('admin.php?page=rp-event-control')."\n\nDiese Mail kommt höchstens einmal pro Tag, solange das Problem besteht.\n";
+        if(wp_mail($to,'['.$site.'] Warnung: Event-Import steht still',$body))update_option('rg_events_stale_alert_last_sent_v101198',$now,false);
+    }
+
     public function render_event_control_v101183() {
         if(!current_user_can('manage_options'))return;
         $snapshot=$this->event_control_snapshot_v101183();
@@ -17759,6 +17943,23 @@ RuhrpottGuru";
         echo '<div class="pf-import-summary"><span><strong>Stand:</strong> '.esc_html($snapshot['generated_at']).'</span><span><strong>Globaler Lock:</strong> '.esc_html($lock_owner?:'Frei').'</span><span><strong>Warteschlange:</strong> '.esc_html(count($snapshot['queue'])).' Aufträge</span><span><strong>Zusatzfeed-Pause:</strong> '.($snapshot['supplemental_operator_paused']?'Angefordert':'Nein').'</span></div>';
         if(!empty($snapshot['dispatcher_wait']['reason']))echo '<div class="notice notice-warning inline"><p><strong>Dispatcher wartet:</strong> '.esc_html($snapshot['dispatcher_wait']['reason']).' ('.esc_html($snapshot['dispatcher_wait']['at']??'').')</p></div>';
         $manual=!empty($snapshot['operator_manual_mode']);
+        // 1.10.198: sichtbare Warnungen, nur Anzeige (keine Schreibzugriffe).
+        $pfWarn=array();$pfNow=time();
+        if($manual){
+            $since=(int)get_option('rg_events_operator_manual_since_v101198',0);
+            $pfWarn[]='Manuelle Steuerung ist aktiv'.($since>0?' seit '.esc_html(wp_date('d.m.Y H:i',$since)).' Uhr':'').'. Geplante Läufe starten nicht von selbst. Sie endet nach 24 Stunden automatisch.';
+        }
+        $endedAt=(string)get_option('rg_events_manual_mode_auto_ended_v101198','');
+        if($endedAt!=='')$pfWarn[]='Die manuelle Steuerung wurde am '.esc_html($endedAt).' automatisch beendet (Automatik ist wieder aktiv).';
+        $tierDone=get_option('rg_events_tier_last_complete_v101101',array());
+        $tierTs=is_array($tierDone)&&!empty($tierDone['finished_at'])?strtotime((string)$tierDone['finished_at']):0;
+        if(!$tierTs||$pfNow-$tierTs>3*DAY_IN_SECONDS)$pfWarn[]='Der Kurz-/Planungsrefresh (0–90 Tage) ist veraltet: letzter Abschluss '.($tierTs?'vor '.(int)floor(($pfNow-$tierTs)/DAY_IN_SECONDS).' Tagen':'nicht erfasst').'. Normal ist alle 4 Stunden bzw. täglich.';
+        $masterTs=(int)get_option('rg_events_last_complete_nightly_at',0);
+        if(!$masterTs||$pfNow-$masterTs>10*DAY_IN_SECONDS)$pfWarn[]='Der 365-Tage-Master ist veraltet: letzter Abschluss '.($masterTs?'vor '.(int)floor(($pfNow-$masterTs)/DAY_IN_SECONDS).' Tagen':'nicht erfasst').'. Normal ist einmal pro Woche (sonntags 03:00 Uhr).';
+        if(!empty($snapshot['supplemental_operator_paused']))$pfWarn[]='Der 53-Städte-Zusatzfeed ist pausiert und startet erst nach „Fortsetzen“ wieder.';
+        foreach($this->event_health_extra_v101199() as $pfExtra)$pfWarn[]=esc_html($pfExtra);
+        echo '<p style="font-size:15px"><strong>Ampel:</strong> '.($pfWarn?'<span style="color:#b32d2e">● Rot – '.count($pfWarn).' Auffälligkeit(en)</span>':'<span style="color:#00a32a">● Grün – keine Auffälligkeiten</span>').'</p>';
+        foreach($pfWarn as $pfMsg)echo '<div class="notice notice-error inline"><p><strong>Achtung:</strong> '.$pfMsg.'</p></div>';
         echo '<div class="pf-import-card"><h2>Betriebsart: '.($manual?'Manuelle Einzelsteuerung':'Automatischer Zeitplan').'</h2>';
         echo '<p>'.($manual?'Geplante Aufträge bleiben gespeichert, starten aber nicht selbst. Wähle nach dem sicheren Ende eines Imports den nächsten Auftrag.':'Automatische Zeitpläne und vorhandene Warteschlange bleiben aktiv.').'</p>';
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';

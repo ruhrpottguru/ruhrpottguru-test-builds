@@ -1,0 +1,14 @@
+RP EVENTS 1.10.199 - Ampel und erweiterte Warnungen (baut auf 1.10.198 auf)
+
+Neu (nur Lesen und Anzeigen/Mail, keine Eventdaten, keine Import-Logik):
+1. Taegliche Momentaufnahme der kommenden Events je Stadt (60 Tage, Option rg_events_city_counts_v101199,
+   14 Tage Verlauf, eine Abfrage). Warnung, wenn eine Stadt unter 60 % des Medians der Vortage faellt
+   (Basis mind. 20 Events, mind. 2 Vergleichstage, mind. 3 Tage Verlauf) oder ganz verschwindet.
+2. Warnung bei fehlgeschlagenen Event-Laeufen (Status failed / finished_with_errors):
+   Kurz-/Planungsrefresh, 365-Tage-Master, 53-Staedte-Zusatzfeed, Selm-Kalender.
+3. Warnung Places/OSM: Kommune mit Status complete seit mehr als 3 Tagen nicht aktualisiert (normal taeglich)
+   oder Status failed.
+4. Warnung Oeffnungszeiten-Audit: Status running ohne Fortschritt seit mehr als 2 Tagen.
+5. Importzentrale: Ampel (gruen/rot) mit allen Hinweisen; dieselben Hinweise in der Tagesmail aus 1.10.198.
+Bewusst nicht gemeldet: Bild-Dubletten-Lauf (SHA-256) und Event-Ort-Upgrade - laut Projektstand absichtlich bis zur Rechteklaerung pausiert.
+Nicht enthalten: Reservix-Importalter (liegt im separaten Ticketpartner-Plugin).

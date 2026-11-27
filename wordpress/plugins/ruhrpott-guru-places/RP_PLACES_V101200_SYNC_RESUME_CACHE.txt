@@ -1,0 +1,16 @@
+Places 1.10.200 - Zwischenspeicher fuer Overpass-Teilabfragen (19.11.2026)
+
+Anlass: Seit 14.11.2026 gelingt die Kommunen-Synchronisation (OSM/Overpass) nur noch selten (cURL error 28 / HTTP 502). Eine Kommune braucht 4 Teilabfragen, alle muessen
+gelingen; nach einem Fehler begann jeder Lauf wieder bei Teil 1.
+
+Aenderung (nur server_sync_municipality und Claim-Reihenfolge der Refresh-Spur):
+1. Jeder erfolgreich geladene Teil wird sofort gespeichert (Option rg_places_sync_parts_v101200_<slug>, autoload=no, komprimiert, 12 h ab letztem Fortschritt gueltig,
+   Pruefung per Hash des Abfragetextes).
+2. Beim naechsten Versuch werden gespeicherte Teile uebersprungen.
+3. Nach vollstaendigem Erfolg oder zu kleinem Import wird der Speicher geloescht.
+4. Hat ein fehlgeschlagener Lauf mindestens einen neuen Teil gespeichert, ist die Kommune nach 2 Minuten wieder faellig (statt 5-60 Min Cooldown).
+5. claim_next_municipality (Refresh): Kommunen mit gespeichertem Fortschritt kommen zuerst.
+
+Unveraendert: Abfragen, Server-Kette, HTTP-Wartezeit 22 s, Import (import_elements), Reconcile/Missing nur nach vollstaendigem Erfolg, Locks, Cooldown-Formel, Events, Food,
+Highlights, Kultur, Oeffnungszeiten, REST, SEO, Theme, Browser-Weg der Verwaltungsseite.
+Rollback: 1.10.199 erneut hochladen. Reste (Optionen rg_places_sync_parts_v101200_*) sind harmlos und laufen nach 12 h ab.

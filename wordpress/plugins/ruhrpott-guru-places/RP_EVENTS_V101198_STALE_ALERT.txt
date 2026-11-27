@@ -1,0 +1,18 @@
+RP EVENTS 1.10.198 - Warnungen und Auto-Ablauf der manuellen Importsteuerung
+
+Anlass (13.11.2026): Die Betriebsart stand auf "Manuelle Einzelsteuerung". Geplante Laeufe starteten
+nicht, der 365-Tage-Master lief zuletzt am 27.09., der Kurz-/Planungsrefresh am 26.10. Die Seite
+zeigte trotzdem gruen "Abgeschlossen".
+
+Aenderungen (nur Importzentrale / Betriebsart, keine Eventdaten, keine Quellen, kein Ranking):
+1. Manuelle Einzelsteuerung endet nach 24 Stunden automatisch (wie Button "Automatik wieder aktivieren").
+   Zeitpunkt in Option rg_events_operator_manual_since_v101198. Konstante RPG_EVENT_MANUAL_MODE_MAX_HOURS
+   aendert die Dauer, 0 = nie. Eine bewusste Zusatzfeed-Pause bleibt unveraendert.
+2. Importzentrale zeigt rote Hinweise: manuelle Steuerung aktiv, Kurz-/Planungsrefresh aelter als 3 Tage,
+   365-Tage-Master aelter als 10 Tage, Zusatzfeed pausiert, manuelle Steuerung automatisch beendet. Nur Anzeige.
+3. Taeglicher Cron rg_events_stale_alert_v101198: E-Mail, wenn seit mehr als 2 Tagen etwas still steht
+   (Tier-Refresh, Master > 9 Tage, manuelle Steuerung > 2 Tage, Worker "running" ohne Fortschritt > 2 Tage).
+   Empfaenger: Konstante RPG_EVENT_ALERT_EMAIL, sonst WordPress-Admin-Adresse; '' schaltet ab.
+   Hoechstens eine Mail pro 24 Stunden. Nur lesend. Cron wird bei Deaktivierung entfernt.
+
+Nicht geaendert: Import-Worker, Locks, Zeitplaene, Lifecycle, Filter, Klassifikation, Ranking, REST-Vertraege.
