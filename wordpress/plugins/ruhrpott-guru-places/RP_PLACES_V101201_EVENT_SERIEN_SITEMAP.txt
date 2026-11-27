@@ -1,0 +1,4 @@
+1.10.201 (26.11.2026) - Basis: 1.10.200 (SHA-256 Hauptdatei 006860ed...).
+Sitemap Events: pro Stadt+Titel nur naechster Termin. Event-Seiten spaeterer Termine: Canonical auf fruehesten Termin.
+Hauptseite: Abschnitt "Alle Termine" (bis 40) + Link Stadtseite. WP-Sitemap ohne Autoren/Schlagwoerter.
+Unveraendert: Orte-Sitemap, Klassifikation, Ranking, Filter, REST, Lebenszyklus.

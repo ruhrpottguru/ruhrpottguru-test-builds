@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RuhrpottGuru Places Backend
  * Description: Persistenter Places-Katalog für Food, Highlights, Kultur und Aktivitäten sowie Spezial-Inventare für Büdchen und „Hier geht’s um die Wurst“ in der Metropole Ruhr. OSM wird nur für Import/Sync verwendet; Besucher lesen aus MySQL. Mit automatischem OSM-Rollback bis der Katalog vollständig validiert ist.
- * Version: 1.10.200
+ * Version: 1.10.201
  * Author: RuhrpottGuru
  * License: GPL-2.0-or-later
  */
@@ -179,7 +179,7 @@ final class RuhrpottGuru_Places_Backend {
     // 0-14 Tage alle 4 Stunden, 0-90 Tage taeglich, kompletter 0-365-Tage-
     // Master woechentlich. Laufende Master-/Supplemental-Wellen werden nie
     // abgebrochen; der Dispatcher wartet, bis der Event-Importpfad frei ist.
-    const VERSION = '1.10.200';
+    const VERSION = '1.10.201';
     const ACTIVITY_V2_SPEC_VERSION = '1.4';
     const SCHEMA_VERSION = '1.10.129';
     const OPTION_STATUS = 'rg_places_status';
@@ -266,6 +266,9 @@ final class RuhrpottGuru_Places_Backend {
         add_filter('ruhrpott_runtime_settings', array($this, 'filter_runtime_settings'));
         add_filter('robots_txt', array($this, 'filter_robots_txt_v101096'), 20, 2);
         add_action('template_redirect', array($this, 'maybe_render_rpg_sitemap_v101096'), -40);
+        // 1.10.201: WordPress-Sitemap ohne Autoren- und Schlagwortseiten (kein Suchnutzen).
+        add_filter('wp_sitemaps_add_provider', static function ($provider, $name) { return ($name === 'users') ? false : $provider; }, 10, 2);
+        add_filter('wp_sitemaps_taxonomies', static function ($taxonomies) { if (is_array($taxonomies)) unset($taxonomies['post_tag']); return $taxonomies; });
         add_action('template_redirect', array($this, 'maybe_render_seo_landing_v101096'), -30);
         add_action('template_redirect', array($this, 'prepare_city_guide_seo_v101144'), -25);
         add_action('wp_head', array($this, 'render_city_guide_seo_head_v101144'), 1);
@@ -2108,6 +2111,25 @@ final class RuhrpottGuru_Places_Backend {
         return array('url'=>$this->seo_event_url_v101096((int)$r['id'],(string)$r['title'],(string)$r['city']),'date'=>date_i18n('d.m.Y',$ts));
     }
 
+    /** 1.10.201: Termin-Serie = gleiche Stadt + gleicher Titel, nur aktuelle/kommende Termine. Hauptseite = frueheste Seite; spaetere Termine verweisen per Canonical darauf. */
+    private function event_series_v101201($row) {
+        global $wpdb;
+        $out=array('main_url'=>'','dates'=>array(),'total'=>0);
+        if(!is_array($row)||empty($row['id'])||!empty($row['_rg_past']))return $out;
+        $title=(string)($row['title']??'');$city=(string)($row['city']??'');if($title===''||$city==='')return $out;
+        $t=$this->table('events');$now=current_time('mysql',true);
+        $rows=(array)$wpdb->get_results($wpdb->prepare("SELECT id,title,city,start_at FROM $t WHERE status='active' AND city=%s AND title=%s AND COALESCE(end_at,start_at)>=%s ORDER BY start_at ASC, id ASC LIMIT 61",$city,$title,$now),ARRAY_A);
+        if(count($rows)<2)return $out;
+        $out['total']=count($rows);
+        if((int)$rows[0]['id']!==(int)$row['id'])$out['main_url']=$this->seo_event_url_v101096((int)$rows[0]['id'],(string)$rows[0]['title'],(string)$rows[0]['city']);
+        $tz=new DateTimeZone('Europe/Berlin');
+        foreach(array_slice($rows,0,40) as $r){
+            $ts=strtotime((string)$r['start_at'].' UTC');if(!$ts)continue;
+            $out['dates'][]=array('url'=>$this->seo_event_url_v101096((int)$r['id'],(string)$r['title'],(string)$r['city']),'label'=>wp_date('l, d.m.Y',$ts,$tz),'current'=>((int)$r['id']===(int)$row['id']));
+        }
+        return $out;
+    }
+
     /** 1.10.195: true, wenn ein Event-Datensatz vorbei ist (gleiche Zeitbasis wie seo_public_event_row_v101096). */
     private function event_row_is_past_v101195($row) {
         if(!is_array($row))return false;
@@ -2166,7 +2188,7 @@ final class RuhrpottGuru_Places_Backend {
         return function_exists('esc_xml')?esc_xml((string)$value):htmlspecialchars((string)$value,ENT_XML1|ENT_QUOTES,'UTF-8');
     }
 
-    private function seo_sitemap_cache_key_v101096($kind) { return ($kind==='places'?'rg_seo_sitemap_v101172_':'rg_seo_sitemap_v101096_').sanitize_key($kind); }
+    private function seo_sitemap_cache_key_v101096($kind) { return ($kind==='places'?'rg_seo_sitemap_v101172_':'rg_seo_sitemap_v101201_').sanitize_key($kind); }
 
     private function seo_place_sitemap_entries_v101096() {
         $cached=get_transient($this->seo_sitemap_cache_key_v101096('places'));if(is_array($cached))return $cached;
@@ -2185,8 +2207,14 @@ final class RuhrpottGuru_Places_Backend {
     private function seo_event_sitemap_entries_v101096() {
         $cached=get_transient($this->seo_sitemap_cache_key_v101096('events'));if(is_array($cached))return $cached;
         global $wpdb;$events=$this->table('events');$now=current_time('mysql',true);
-        $rows=(array)$wpdb->get_results($wpdb->prepare("SELECT id,title,city,updated_at FROM $events WHERE status='active' AND COALESCE(end_at,start_at)>=%s ORDER BY id ASC LIMIT 45000",$now),ARRAY_A);
-        $out=array();foreach($rows as $row)$out[]=array('loc'=>$this->seo_event_url_v101096((int)$row['id'],(string)$row['title'],(string)$row['city']),'lastmod'=>(string)($row['updated_at']??''));
+        // 1.10.201: pro Event (Stadt + Titel) nur der naechste Termin; Kopien mit anderem Datum bleiben draussen.
+        $rows=(array)$wpdb->get_results($wpdb->prepare("SELECT id,title,city,updated_at,start_at FROM $events WHERE status='active' AND COALESCE(end_at,start_at)>=%s ORDER BY start_at ASC, id ASC LIMIT 45000",$now),ARRAY_A);
+        $out=array();$seen=array();
+        foreach($rows as $row){
+            $k=function_exists('mb_strtolower')?mb_strtolower((string)$row['city'].'|'.(string)$row['title'],'UTF-8'):strtolower((string)$row['city'].'|'.(string)$row['title']);
+            if(isset($seen[$k]))continue;$seen[$k]=1;
+            $out[]=array('loc'=>$this->seo_event_url_v101096((int)$row['id'],(string)$row['title'],(string)$row['city']),'lastmod'=>(string)($row['updated_at']??''));
+        }
         set_transient($this->seo_sitemap_cache_key_v101096('events'),$out,HOUR_IN_SECONDS);return $out;
     }
 
@@ -2276,6 +2304,16 @@ final class RuhrpottGuru_Places_Backend {
         if ($price !== '') $facts[] = esc_html($price);
         if ($facts) { $html .= '<ul class="rpgx-ssr-facts">'; foreach ($facts as $fact) $html .= '<li>'.$fact.'</li>'; $html .= '</ul>'; }
         if ($description !== '') $html .= '<section aria-labelledby="rpgx-ssr-desc-title"><h2 id="rpgx-ssr-desc-title">'.($is_event ? 'Über die Veranstaltung' : 'Über diesen Ort').'</h2><div class="rpgx-ssr-desc">'.esc_html($description).'</div></section>';
+        $series_dates = is_array($data['series_dates'] ?? null) ? $data['series_dates'] : array();
+        if ($is_event && count($series_dates) > 1) {
+            $html .= '<section class="rpgx-ssr-dates"><h2>Alle Termine</h2><ul>';
+            foreach ($series_dates as $sd) {
+                $html .= !empty($sd['current']) ? '<li><strong>'.esc_html((string)$sd['label']).'</strong></li>' : '<li><a href="'.esc_url((string)$sd['url']).'">'.esc_html((string)$sd['label']).'</a></li>';
+            }
+            $html .= '</ul>';
+            if ((int)($data['series_total'] ?? 0) > count($series_dates)) $html .= '<p>Weitere Termine folgen.</p>';
+            $html .= '</section>';
+        }
         foreach (($is_event ? array('Veranstalter' => $organizers, 'Mitwirkende' => $participants) : array()) as $heading => $records) {
             $names = array();
             foreach ($records as $entry) {
@@ -2295,7 +2333,9 @@ final class RuhrpottGuru_Places_Backend {
         if ($menu !== '') $html .= '<a href="'.esc_url($menu).'" rel="noopener noreferrer">Speisekarte</a>';
         if ($reservation !== '') $html .= '<a href="'.esc_url($reservation).'" rel="noopener noreferrer">Reservieren</a>';
         if ($route !== '') $html .= '<a href="'.esc_url($route).'" rel="noopener noreferrer" target="_blank">Route planen</a>';
-        $html .= '<a href="'.esc_url($overview).'">'.($is_event ? 'Weitere Veranstaltungen' : 'PottFuchs entdecken').'</a></nav></div></article></main>';
+        $html .= '<a href="'.esc_url($overview).'">'.($is_event ? 'Weitere Veranstaltungen' : 'PottFuchs entdecken').'</a>';
+        if ($is_event && $city !== '') { $cs = sanitize_title((string)($data['city'] ?? '')); $cp = $cs !== '' ? get_page_by_path('stadt/'.$cs.'/veranstaltungen') : null; if ($cp instanceof WP_Post) $html .= '<a href="'.esc_url(get_permalink($cp)).'">Veranstaltungen in '.esc_html($city).'</a>'; }
+        $html .= '</nav></div></article></main>';
 
         return $html;
     }
@@ -2433,11 +2473,11 @@ final class RuhrpottGuru_Places_Backend {
         }
         if(preg_match('#^veranstaltung/(\d+)(?:/([^/]+))?(?:/([^/]+))?/?$#iu',$path,$m)){
             $row=$this->seo_public_event_row_v101096((int)$m[1]);if(!$row)$this->seo_render_not_found_v101096();$canonical=$this->seo_event_url_v101096((int)$row['id'],(string)$row['title'],(string)$row['city']);$expected=trim((string)wp_parse_url($canonical,PHP_URL_PATH),'/');$home=trim((string)wp_parse_url(home_url('/'),PHP_URL_PATH),'/');if($home!==''&&strpos($expected,$home.'/')===0)$expected=substr($expected,strlen($home)+1);if($path!==$expected){wp_safe_redirect($canonical,301);exit;}
-            $past=!empty($row['_rg_past']);$next=$past?$this->event_next_same_title_v101195($row):null;$payload=$this->share_event_payload((int)$row['id']);if(!$payload)$this->seo_render_not_found_v101096();$share=(array)$payload['share'];$item=(array)$payload['item'];$title=(string)$row['title'];$city=(string)$row['city'];$address=(string)($share['address']??'');$image=(string)($share['image']??'');$desc=(string)($share['description']??'');if($past&&strpos($desc,'Dieser Termin ist vorbei.')!==0)$desc='Dieser Termin ist vorbei. '.$desc;$start=$this->event_visitor_datetime_iso((string)$row['start_at'],$row);$end=!empty($row['end_at'])?$this->event_visitor_datetime_iso((string)$row['end_at'],$row):'';$when='';$when=$this->event_when_berlin_v101192((string)$row['start_at'],$row);$open_args=array('rg_open'=>'e'.(int)$row['id'],'rgc'=>'e');if($row['lat']!==null&&$row['lng']!==null){$open_args['rg_lat']=number_format((float)$row['lat'],6,'.','');$open_args['rg_lng']=number_format((float)$row['lng'],6,'.','');if($city!=='')$open_args['rg_city']=$city;}$open=add_query_arg($open_args,home_url('/veranstaltungen/'));
+            $past=!empty($row['_rg_past']);$next=$past?$this->event_next_same_title_v101195($row):null;$series=$this->event_series_v101201($row);$payload=$this->share_event_payload((int)$row['id']);if(!$payload)$this->seo_render_not_found_v101096();$share=(array)$payload['share'];$item=(array)$payload['item'];$title=(string)$row['title'];$city=(string)$row['city'];$address=(string)($share['address']??'');$image=(string)($share['image']??'');$desc=(string)($share['description']??'');if($past&&strpos($desc,'Dieser Termin ist vorbei.')!==0)$desc='Dieser Termin ist vorbei. '.$desc;$start=$this->event_visitor_datetime_iso((string)$row['start_at'],$row);$end=!empty($row['end_at'])?$this->event_visitor_datetime_iso((string)$row['end_at'],$row):'';$when='';$when=$this->event_when_berlin_v101192((string)$row['start_at'],$row);$open_args=array('rg_open'=>'e'.(int)$row['id'],'rgc'=>'e');if($row['lat']!==null&&$row['lng']!==null){$open_args['rg_lat']=number_format((float)$row['lat'],6,'.','');$open_args['rg_lng']=number_format((float)$row['lng'],6,'.','');if($city!=='')$open_args['rg_city']=$city;}$open=add_query_arg($open_args,home_url('/veranstaltungen/'));
             $schema=array('@context'=>'https://schema.org','@type'=>'Event','name'=>$title,'url'=>$canonical,'description'=>$this->share_trim_description($desc),'startDate'=>$start,'eventStatus'=>'https://schema.org/EventScheduled','eventAttendanceMode'=>'https://schema.org/OfflineEventAttendanceMode');if($end!=='')$schema['endDate']=$end;if($image!=='')$schema['image']=array($image);$loc=array('@type'=>'Place','name'=>(string)$row['venue_name']);$postal=array('@type'=>'PostalAddress');if($row['street']!=='')$postal['streetAddress']=trim($row['street'].' '.$row['house_number']);if($row['postcode']!=='')$postal['postalCode']=$row['postcode'];if($city!=='')$postal['addressLocality']=$city;if(count($postal)>1)$loc['address']=$postal;$schema['location']=$loc;$ticket=$past?'':esc_url_raw((string)($row['ticket_url']??''));if($ticket!=='')$schema['offers']=array('@type'=>'Offer','url'=>$ticket,'availability'=>'https://schema.org/InStock');
             $website=esc_url_raw((string)($item['website']??($item['eventWebsite']??'')));$route='';if($row['lat']!==null&&$row['lng']!==null)$route='https://www.google.com/maps/search/?api=1&query='.rawurlencode((string)$row['lat'].','.(string)$row['lng']);elseif($address!=='')$route='https://www.google.com/maps/search/?api=1&query='.rawurlencode($address);$overview=home_url('/veranstaltungen/');
             $organizers=$this->event_current_organizers_from_row_v1063($row);$participants=json_decode((string)($row['participants_json']??''),true);if(!is_array($participants))$participants=array();$raw=json_decode((string)($row['raw_payload']??''),true);if(!is_array($raw))$raw=array();$docs=$this->event_documents_from_item_v1063($raw);$program=esc_url_raw((string)($row['_rpg_program_url']??($docs[0]['url']??'')));$price=trim((string)($row['price_text']??''));
-            $this->seo_render_detail_html_v101096(array('past'=>$past,'next_url'=>$next?$next['url']:'','next_date'=>$next?$next['date']:'','title'=>$title,'description'=>$desc,'full_description'=>(string)($item['description']??''),'canonical'=>$canonical,'image'=>$image,'label'=>'Event','city'=>$city,'address'=>$address,'when'=>$when,'venue'=>(string)$row['venue_name'],'website'=>$website,'ticket_url'=>$ticket,'route_url'=>$route,'overview_url'=>$overview,'schema'=>$schema,'start_iso'=>$start,'end_iso'=>$end,'organizers'=>$organizers,'participants'=>$participants,'program_url'=>$program,'price'=>$price,'direct_token'=>'e'.(int)$row['id'],'direct_category'=>'events'));
+            $this->seo_render_detail_html_v101096(array('past'=>$past,'next_url'=>$next?$next['url']:'','next_date'=>$next?$next['date']:'','title'=>$title,'description'=>$desc,'full_description'=>(string)($item['description']??''),'canonical'=>($series['main_url']!==''?$series['main_url']:$canonical),'series_dates'=>$series['dates'],'series_total'=>$series['total'],'image'=>$image,'label'=>'Event','city'=>$city,'address'=>$address,'when'=>$when,'venue'=>(string)$row['venue_name'],'website'=>$website,'ticket_url'=>$ticket,'route_url'=>$route,'overview_url'=>$overview,'schema'=>$schema,'start_iso'=>$start,'end_iso'=>$end,'organizers'=>$organizers,'participants'=>$participants,'program_url'=>$program,'price'=>$price,'direct_token'=>'e'.(int)$row['id'],'direct_category'=>'events'));
         }
     }
 
