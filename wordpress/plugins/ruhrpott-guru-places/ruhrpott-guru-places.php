@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RuhrpottGuru Places Backend
  * Description: Persistenter Places-Katalog für Food, Highlights, Kultur und Aktivitäten sowie Spezial-Inventare für Büdchen und „Hier geht’s um die Wurst“ in der Metropole Ruhr. OSM wird nur für Import/Sync verwendet; Besucher lesen aus MySQL. Mit automatischem OSM-Rollback bis der Katalog vollständig validiert ist.
- * Version: 1.10.202
+ * Version: 1.10.203
  * Author: RuhrpottGuru
  * License: GPL-2.0-or-later
  */
@@ -179,7 +179,7 @@ final class RuhrpottGuru_Places_Backend {
     // 0-14 Tage alle 4 Stunden, 0-90 Tage taeglich, kompletter 0-365-Tage-
     // Master woechentlich. Laufende Master-/Supplemental-Wellen werden nie
     // abgebrochen; der Dispatcher wartet, bis der Event-Importpfad frei ist.
-    const VERSION = '1.10.202';
+    const VERSION = '1.10.203';
     const ACTIVITY_V2_SPEC_VERSION = '1.4';
     const SCHEMA_VERSION = '1.10.129';
     const OPTION_STATUS = 'rg_places_status';
@@ -6336,7 +6336,7 @@ final class RuhrpottGuru_Places_Backend {
         $now = current_time('mysql', true);
 
         if ($refresh_ready) {
-            $cutoff = gmdate('Y-m-d H:i:s', time() - DAY_IN_SECONDS);
+            $cutoff = gmdate('Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS); // V1.10.203: 7-Tage-Rhythmus
             $row = $wpdb->get_row($wpdb->prepare(
                 "SELECT slug,name,last_synced_at,locked_until,attempts
                  FROM $table
@@ -6471,15 +6471,15 @@ final class RuhrpottGuru_Places_Backend {
         $table = $this->table('places_municipalities');
         $now = current_time('mysql', true);
         if ($refresh_ready) {
-            // Refresh is intentionally bounded: a complete municipality becomes due after 24h.
+            // Refresh is intentionally bounded: a complete municipality becomes due after 7 days (V1.10.203).
             // Keep status=complete while refreshing so a failed refresh can never make the live DB incomplete.
-            $cutoff = gmdate('Y-m-d H:i:s', time() - DAY_IN_SECONDS);
+            $cutoff = gmdate('Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS); // V1.10.203: 7-Tage-Rhythmus
             $row = $wpdb->get_row($wpdb->prepare(
                 "SELECT * FROM $table
                  WHERE status='complete'
                    AND (last_synced_at IS NULL OR last_synced_at < %s)
                    AND (locked_until IS NULL OR locked_until < %s)
-                 ORDER BY (SELECT COUNT(*) FROM {$wpdb->options} rgo WHERE rgo.option_name = CONCAT('rg_places_sync_parts_v101200_', slug)) DESC, attempts ASC, COALESCE(last_synced_at,'2000-01-01') ASC, slug ASC LIMIT 1",
+                 ORDER BY (SELECT COUNT(*) FROM {$wpdb->options} rgo WHERE rgo.option_name = CONCAT('rg_places_sync_parts_v101200_', slug)) DESC, (last_synced_at IS NULL) DESC, attempts ASC, COALESCE(last_synced_at,'2000-01-01') ASC, slug ASC LIMIT 1",
                 $cutoff, $now
             ), ARRAY_A);
         } else {
@@ -17937,10 +17937,10 @@ RuhrpottGuru";
         // 3) Places / OSM (taegliche Aktualisierung je Kommune)
         if(get_option(self::OPTION_STATUS)==='ready'){
             $tbl=$this->table('places_municipalities');
-            $cut=gmdate('Y-m-d H:i:s',$now-3*DAY_IN_SECONDS);
+            $cut=gmdate('Y-m-d H:i:s',$now-8*DAY_IN_SECONDS);
             $old=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $tbl WHERE status='complete' AND (last_synced_at IS NULL OR last_synced_at<%s)",$cut));
             $bad=(int)$wpdb->get_var("SELECT COUNT(*) FROM $tbl WHERE status='failed'");
-            if($old>0)$problems[]='Places/OSM: '.$old.' Kommune(n) seit mehr als 3 Tagen nicht aktualisiert (normal: täglich).';
+            if($old>0)$problems[]='Places/OSM: '.$old.' Kommune(n) seit mehr als 8 Tagen nicht aktualisiert (normal: alle 7 Tage).';
             if($bad>0)$problems[]='Places/OSM: '.$bad.' Kommune(n) mit Status „failed“.';
         }
         // 4) Oeffnungszeiten-Audit laeuft, aber ohne Fortschritt

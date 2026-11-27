@@ -1,0 +1,5 @@
+Places 1.10.203 - Aktualisierungsrhythmus
+- Kommune wird erst nach 7 Tagen wieder fällig (vorher 24 h), Server-Sync und Admin-Warteschlange.
+- Nie aktualisierte Kommunen (last_synced_at IS NULL) kommen zuerst; Zwischenspeicher-Fortschritt (1.10.200) bleibt vorrangig.
+- Ampel-Warnung Places/OSM erst nach 8 Tagen (vorher 3).
+- Sonst unverändert gegenüber 1.10.202. Rollback: 1.10.202-ZIP.
