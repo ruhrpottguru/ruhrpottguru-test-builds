@@ -138,11 +138,11 @@ if ($category_match !== null) {
         // canonical top-level category pages. React replaces this initial
         // content with CategoryView's single H1 after hydration.
         $rpg_initial_category_titles = array(
-            'veranstaltungen' => 'Events',
-            'food'            => 'Food & Drinks',
-            'highlights'      => 'Highlights',
-            'kultur'          => 'Kultur & Szene',
-            'aktiv'           => 'Aktivitäten',
+            'veranstaltungen' => 'Veranstaltungen',
+            'food'            => 'Restaurants & Essen',
+            'highlights'      => 'Sehenswürdigkeiten & Highlights',
+            'kultur'          => 'Kultur im Ruhrgebiet',
+            'aktiv'           => 'Freizeitaktivitäten',
         );
         if (isset($rpg_initial_category_titles[$slug])) {
             echo '<h1 class="rpgx-category-initial-title">' . esc_html($rpg_initial_category_titles[$slug]) . '</h1>';

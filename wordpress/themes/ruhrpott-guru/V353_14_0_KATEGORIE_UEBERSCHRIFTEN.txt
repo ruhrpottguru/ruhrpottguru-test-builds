@@ -1,0 +1,7 @@
+V353.14.0 – Ueberschriften der fuenf Hauptkategorie-Seiten passend zum Seitentitel (Freigabe "freigabe titel" vom 30.11.2026)
+Nur die H1 der Seiten /veranstaltungen/, /food/, /highlights/, /kultur/, /aktiv/ aendert sich (Server-HTML in page.php und Ansicht CategoryView):
+Events -> Veranstaltungen; Food & Drinks -> Restaurants & Essen; Highlights -> Sehenswuerdigkeiten & Highlights; Kultur & Szene -> Kultur im Ruhrgebiet; Aktivitaeten -> Freizeitaktivitaeten.
+Unveraendert: RPG.CATEGORIES.title (Menue, Karten, Filter, Unterleiste), Seitentitel (title-Tag), Canonicals, Schema, Daten, REST, Ranking, Radius.
+Nicht enthalten: og:image der Kategorieseiten (Quelle der Meta-Tags liegt ausserhalb des Themes, UNKLAR).
+Dateien: page.php, src/react-app/runtime.js (neues Feld h1), src/react-app/views.js (CategoryView).
+Rollback: Theme 353.13.0 neu installieren.

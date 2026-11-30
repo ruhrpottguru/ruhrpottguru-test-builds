@@ -1014,7 +1014,7 @@
     const toolsClass='rpgx-category-tools'+(category==='events'?' rpgx-event-category-tools':'');
     return h('main',{className:'rpgx-main'},
       before&&before.innerHTML.trim()?h('div',{className:'rpgx-editorial',dangerouslySetInnerHTML:{__html:before.innerHTML}}):null,
-      h('section',{className:'rpgx-category-header'},h('h1',null,meta.title),h('p',null,RPG.locationLabel(location)+' · '+radius+' km')),
+      h('section',{className:'rpgx-category-header'},h('h1',null,meta.h1||meta.title),h('p',null,RPG.locationLabel(location)+' · '+radius+' km')),
       h('div',{className:toolsClass},
         h('input',{id:'rpgx-category-search',type:'search',value:query,placeholder:'Suchen …',onChange:e=>setQuery(e.target.value),'aria-label':meta.title+' durchsuchen'}),
         category==='events'?h('button',{type:'button',className:'rpgx-event-calendar-btn'+(dateFrom?' is-active':''),'aria-label':'Events nach Datum filtern','aria-expanded':calendarOpen?'true':'false','aria-controls':'rpgx-event-calendar-panel',title:dateLabel||'Datum auswählen',onClick:()=>setCalendarOpen(v=>!v)},h(CalendarGlyph)):null,

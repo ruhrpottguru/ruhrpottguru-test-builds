@@ -9,11 +9,11 @@
   RPG.Fragment = wpElement.Fragment;
   RPG.settings = window.ruhrpottSettings || {};
   RPG.CATEGORIES = {
-    events: { title: 'Events', subtitle: 'Konzerte, Märkte, Festivals & mehr', icon: '📅' },
-    food: { title: 'Food & Drinks', subtitle: 'Gastronomie, Cafés, Buden & Bars', icon: '🍔' },
-    highlights: { title: 'Highlights', subtitle: 'Besondere Orte, Industriekultur & Ausblicke', icon: '👀' },
-    culture: { title: 'Kultur & Szene', subtitle: 'Museen, Streetart, Theater & Kleinkunst', icon: '🎨' },
-    activities: { title: 'Aktivitäten', subtitle: 'Action, Wasser, Outdoor & besondere Erlebnisse', icon: '🚴' }
+    events: { title: 'Events', h1: 'Veranstaltungen', subtitle: 'Konzerte, Märkte, Festivals & mehr', icon: '📅' },
+    food: { title: 'Food & Drinks', h1: 'Restaurants & Essen', subtitle: 'Gastronomie, Cafés, Buden & Bars', icon: '🍔' },
+    highlights: { title: 'Highlights', h1: 'Sehenswürdigkeiten & Highlights', subtitle: 'Besondere Orte, Industriekultur & Ausblicke', icon: '👀' },
+    culture: { title: 'Kultur & Szene', h1: 'Kultur im Ruhrgebiet', subtitle: 'Museen, Streetart, Theater & Kleinkunst', icon: '🎨' },
+    activities: { title: 'Aktivitäten', h1: 'Freizeitaktivitäten', subtitle: 'Action, Wasser, Outdoor & besondere Erlebnisse', icon: '🚴' }
   };
 
   // V269 – Detail tags are active for all four stable Place categories.
