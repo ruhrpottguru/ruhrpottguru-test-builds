@@ -1,0 +1,7 @@
+Places 1.10.205 (Basis 1.10.204)
+Serverseitige Ortsseite (alle Place-Kategorien, nicht Events) zeigt vorhandene Schnittstellendaten als "Steckbrief":
+Kueche, Ernaehrung, Sitzplaetze, Service, Angebot (Lotto/Tabak/Post), Zahlung, Ausstattung & Zugang, Eintritt, Preisniveau, Betreiber, Baujahr, Architekt, Denkmal, Konfession, Kontakt (Telefon, E-Mail, Facebook/Instagram nur als vollstaendige Links).
+Nur vorhandene Werte, deutsch beschriftet; unbekannte Werte entfallen; nichts erzeugt. Quellenhinweis OpenStreetMap.
+Buedchen: Steckbrief ersetzt den Abschnitt "Angebot & Ausstattung" aus 1.10.204; "Weitere Trinkhallen in {Stadt}" bleibt.
+Kill-Schalter: Filter rg_place_facts_ssr (false = aus).
+Nicht geaendert: Klassifikation, Ranking, Filter, Radius, REST, App/Layer, Sitemap/Duenn-Regel, Events.

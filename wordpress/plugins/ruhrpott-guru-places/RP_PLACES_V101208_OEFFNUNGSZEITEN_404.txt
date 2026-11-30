@@ -1,0 +1,7 @@
+Places 1.10.208 - lesbare Oeffnungszeiten im Text + neue 404-Seite (Freigabe Nutzer 30.11.2026, Punkte 1 und 3)
+1) Oeffnungszeiten: In Kurzbeschreibung (meta description), Ortsseite (Fakten) und geteilter Seite wird die OSM-Schreibweise lesbar: Tu->Di, We->Mi, Th->Do, Su->So, PH->Feiertag, SH->Schulferien, off/closed->geschlossen, 24/7->rund um die Uhr geoeffnet. Text in Anfuehrungszeichen (Kommentar der Quelle) bleibt unveraendert.
+   Unveraendert: gespeicherte Daten, Oeffnungszeiten-Logik/Anzeige im Theme, strukturiertes Schema openingHours (englische Kuerzel nach schema.org).
+   Korrektur zum Befund vom 27.11.: Die Angabe 'closed "Bis auf Weiteres geschlossen."' bei Dost Kebap ist echte Quelleninformation, nicht kaputt (frueher Fehllesung durch abgeschnittene Ausgabe).
+2) 404-Seite (Orte/Events, die nicht oeffentlich sind): Marke PottFuchs statt RuhrpottGuru, Titel "Seite nicht gefunden | PottFuchs", Menue (Startseite, Alle Staedte, Veranstaltungen) und Links zu 8 grossen Staedten. Status 404 und noindex,follow bleiben.
+Test: php RP_PLACES_V101208_OEFFNUNGSZEITEN_404_TEST.php (13 Pruefungen; WordPress-Funktionen nachgebildet).
+Rollback: Places 1.10.207 neu installieren.

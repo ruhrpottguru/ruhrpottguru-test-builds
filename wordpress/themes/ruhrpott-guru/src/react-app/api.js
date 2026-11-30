@@ -289,6 +289,38 @@
   RPG.foodPriceTier=foodPriceTier;
   RPG.foodLabels=foodLabels;
 
+  // V353.11: Symbol je Art des Lokals (Karten ohne Originalfoto). Reihenfolge: gespeicherte
+  // OSM-Angaben (Kueche, Art des Betriebs) vor Namensstichwoertern; unbekannt -> Besteck.
+  RPG.foodSymbol = function (item) {
+    const t = (item && item.tags && typeof item.tags === 'object') ? item.tags : {};
+    const norm = v => String(v || '').toLocaleLowerCase('de');
+    const cuisines = norm(t.cuisine).split(/[;,|/]+/).map(v => v.trim().replace(/\s+/g, '_')).filter(Boolean);
+    const amenity = norm(t.amenity), shop = norm(t.shop);
+    const words = norm(item && item.title).split(/[^a-z0-9äöüß]+/).filter(Boolean);
+    const cu = (...names) => cuisines.some(c => names.includes(c));
+    const nm = (...pre) => words.some(w => pre.some(p => w === p || w.startsWith(p)));
+    const rules = [
+      ['eis', amenity === 'ice_cream' || shop === 'ice_cream' || cu('ice_cream', 'eis') || words.includes('eis') || nm('eiscafe', 'eisdiele', 'eissalon', 'gelat')],
+      ['baeckerei', shop === 'bakery' || shop === 'pastry' || cu('bakery') || nm('bäcker', 'backer', 'backhaus', 'konditor')],
+      ['cafe', amenity === 'cafe' || cu('coffee_shop', 'coffee', 'cafe') || nm('café', 'cafe', 'kaffee', 'coffee')],
+      ['pizza', cu('pizza') || nm('pizz')],
+      ['burger', cu('burger') || nm('burger')],
+      ['vegan', norm(t['diet:vegan']) === 'only' || nm('vegan')],
+      ['doener', cu('kebab', 'doner', 'doner_kebab', 'turkish', 'gyros', 'arab', 'arabic', 'lebanese', 'oriental') || nm('döner', 'doner', 'kebab', 'kebap', 'gyros')],
+      ['sushi', cu('sushi', 'japanese') || nm('sushi')],
+      ['asia', cu('asian', 'chinese', 'thai', 'vietnamese', 'noodle', 'ramen', 'indian', 'korean') || nm('wok', 'asia', 'thai', 'china', 'chines', 'viet', 'ramen')],
+      ['huhn', cu('chicken') || nm('hähnchen', 'hahnchen', 'chicken')],
+      ['fisch', cu('fish', 'seafood')],
+      ['grill', cu('steak_house', 'steakhouse', 'barbecue', 'bbq')],
+      ['bar', amenity === 'bar' || amenity === 'pub' || amenity === 'biergarten' || nm('kneipe', 'cocktail')],
+      ['pasta', cu('italian')]
+    ];
+    const glyphs = { eis: '🍦', baeckerei: '🥐', cafe: '☕', pizza: '🍕', burger: '🍔', vegan: '🥗', doener: '🥙', sushi: '🍣', asia: '🍜', huhn: '🍗', fisch: '🐟', grill: '🥩', bar: '🍺', pasta: '🍝', standard: '🍴' };
+    const hit = rules.find(r => r[1]);
+    const key = hit ? hit[0] : 'standard';
+    return { key, glyph: glyphs[key] };
+  };
+
   RPG.normalizePlace = function (element, category, location) {
     const tags = RPG.tags(element);
     const coords = RPG.getCoords(element);
@@ -307,7 +339,18 @@
       const parsed=rawGallery?JSON.parse(rawGallery):[];
       if(Array.isArray(parsed)) galleryImages=parsed.filter(x=>x&&directImageUrl(x.url)).map(x=>({url:directImageUrl(x.url),credit:String(x.credit||''),artist:String(x.artist||''),source:String(x.source||''),license:String(x.license||''),cropCard:parseCrop(x.cropCard),cropDetail:parseCrop(x.cropDetail)}));
     }catch(_){}
-    const primaryImage=directImageUrl(tags.image || tags['image:url']) || commonsUrl(tags.wikimedia_commons);
+    // V353.11: Bei Lokalen (Food) zeigen Karten nur Fotos aus Quellen, die zum Lokal selbst gehoeren
+    // (offiziell, Tourismus, Community). Pexels-Symbolfotos und Umgebungs-/Strassenfotos (Commons,
+    // KartaView, Panoramax) werden nicht gezeigt; ohne Foto zeigt die Karte ein Symbol je Art.
+    // Eintraege werden nie ausgeblendet. Ohne Quellenangabe (z. B. OSM-Bildtag) bleibt das Bild.
+    const FOOD_OWN_SOURCES=['official-source','regional-tourism','regional-open-data','community_upload','community-upload'];
+    const foodBlockedSource=v=>{const k=String(v||'').toLowerCase().trim();return !!k&&!FOOD_OWN_SOURCES.includes(k);};
+    const isPexelsMedia=x=>!!x&&(String(x.source||'').toLowerCase()==='pexels'||/^Symbolfoto/i.test(String(x.credit||''))||/\/\/images\.pexels\.com\//i.test(String(x.url||'')));
+    const rawPrimary=directImageUrl(tags.image || tags['image:url']) || commonsUrl(tags.wikimedia_commons);
+    const primaryIsPexels=category==='food'&&!!rawPrimary&&(foodBlockedSource(tags['rg:image_source'])||/^Symbolfoto/i.test(String(tags['rg:image_credit']||''))||/\/\/images\.pexels\.com\//i.test(rawPrimary));
+    if(category==='food')galleryImages=galleryImages.filter(x=>!isPexelsMedia(x)&&!foodBlockedSource(x&&x.source));
+    const primaryImage=primaryIsPexels?(galleryImages.length?galleryImages[0].url:''):rawPrimary;
+    const foodSymbolOnly=category==='food'&&primaryIsPexels&&!primaryImage;
     const imageCropCard=parseCrop(tags['rg:image_crop_card']),imageCropDetail=parseCrop(tags['rg:image_crop_detail']);
     if(primaryImage && !galleryImages.some(x=>x.url===primaryImage)) galleryImages.unshift({url:primaryImage,credit:String(tags['rg:image_credit']||''),artist:'',source:String(tags['rg:image_source']||''),license:String(tags['rg:image_license']||''),cropCard:imageCropCard,cropDetail:imageCropDetail});
     return {
@@ -324,6 +367,7 @@
       openingHours: tags.opening_hours || '',
       phone: tags.phone || tags['contact:phone'] || '',
       imageUrl: primaryImage, imageCropCard, imageCropDetail, galleryImages,
+      displayImageSuppressed: foodSymbolOnly, foodSymbolOnly,
       routeIndustrial: tags['rg:industrial_route'] === '1',
       routeType: tags['rg:industrial_route_type'] || '',
       routeTitle: tags['rg:industrial_route_title'] || '',

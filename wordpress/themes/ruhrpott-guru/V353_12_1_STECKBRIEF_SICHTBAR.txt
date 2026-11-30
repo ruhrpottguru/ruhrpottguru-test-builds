@@ -1,0 +1,4 @@
+V353.12.1 (basiert auf 353.12.0)
+- Ortsansicht (DetailOverlay, alle Nicht-Event-Kategorien): neuer sichtbarer Abschnitt "Steckbrief" (PlaceFacts) aus den vorhandenen Quelldaten (item.tags): Kueche, Ernaehrung, Sitzplaetze, Service, Angebot, Zahlung, Ausstattung & Zugang, Eintritt, Preisniveau, Betreiber, Baujahr, Architekt, Denkmal, Konfession, Kontakt.
+- Spiegelt die serverseitige Ortsseite (Places 1.10.205). Nur vorhandene Werte, nichts erzeugt. Abschnitt entfaellt, wenn keine Daten vorliegen.
+- Keine Aenderung an REST-Vertraegen, Radius, Ranking, Kennungen.

@@ -1,0 +1,8 @@
+Places 1.10.204 (Basis 1.10.203)
+Trinkhallen-Detailseite (/ort/{id}/{stadt}/{slug}/, nur Kategorie buedchen) bekommt serverseitig:
+- Abschnitt "Angebot & Ausstattung" ausschliesslich aus vorhandenen OSM-Tags (lottery, tobacco, post_office, Kartenzahlung, takeaway, wheelchair).
+- Abschnitt "Weitere Trinkhallen in {Stadt}" (bis 8 oeffentliche Trinkhallen derselben Kommune, nach Entfernung, Cache 12 h je Ort).
+- Link "Mehr entdecken in {Stadt}", sofern Stadtseite existiert.
+- Meta-Description: bei fehlender Quellbeschreibung Zusatz "Angebot: ...".
+Kill-Schalter: Filter rg_buedchen_ssr_extras (false = aus).
+Nicht geaendert: Klassifikation, Ranking, Filter, Radius, REST, App/Layer, Sitemap-Regeln, Events.

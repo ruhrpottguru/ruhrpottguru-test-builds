@@ -1,0 +1,8 @@
+Places 1.10.207 - "Weitere Orte" auf allen Ortsseiten (Freigabe Nutzer 28.11.2026, "mach bitte bei 4 weiter"; Bereich SEO/Deep-Links, nur Links ergaenzt)
+Anlass: Search Console "Gefunden - zurzeit nicht indexiert" (2.129, alle nie gecrawlt). Ortsseiten hatten ausser Buedchen keine Links auf andere Orte; Stadtseiten verlinken nur je ca. 12 Orte (WPCode-Snippet Stadtlinks).
+Neu: place_near_v101207 / place_near_html_v101207. Je Ortsseite bis zu 8 naechste Orte derselben Art in derselben Stadt (municipality_slug + primary_category), Entfernung per Haversine, plus Link auf die passende Stadt-Kategorieseite (restaurants / sehenswuerdigkeiten / kultur / freizeit) oder die Stadtseite.
+Auswahl nur Orte, die auch in der Sitemap stehen (seo_public_place_category_v101096 gleich Kategorie, nicht place_is_thin_v101202). Zwischenspeicher 12 Std. je Ort.
+Gilt nicht fuer Buedchen (eigener Block seit 1.10.204). Kill switch: add_filter('rg_place_near_ssr','__return_false').
+Unveraendert: Ranking, Filter/Chips, Sitemap, Canonicals, REST, Theme. Android-App nicht betroffen (nur Server-HTML der Webseite).
+Test: php RP_PLACES_V101207_WEITERE_ORTE_TEST.php (15 Pruefungen, WordPress-Funktionen nachgebildet).
+Rollback: Places 1.10.206 neu installieren.

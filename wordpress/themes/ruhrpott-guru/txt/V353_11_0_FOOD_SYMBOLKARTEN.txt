@@ -1,0 +1,8 @@
+PottFuchs Theme 353.11.0 - Food-Symbolkarten
+Basis: 353.10.3 (Paket PottFuchs-Theme-v353.10.3-Reservix-Startseite.zip, SHA-256 52dba83e87b839bdd21b3bcbc5ba305900571d47872e2e08afbb9c87a0d16cfe, Dateibaum identisch mit GitHub main cf5dd14).
+Entscheidung Nutzer 07.11.2026: keine Symbolfotos bei Lokalen; Karten ohne Originalfoto bekommen Symbol und Farbe je Art.
+Geaendert: src/react-app/api.js (Pexels-Bild bei Food im Frontend nicht verwenden, RPG.foodSymbol), src/react-app/components.js (FoodFallback statt Besteck-Emoji), css/rpg-react-source.css (Farben je Art), style.css (Version), tests/v353-11-food-symbol.cjs.
+Nicht geaendert: Events (Symbolfoto-Logik dort bleibt), Highlights/Kultur/Aktiv, Datenbank, Plugin, REST, Suche, Filter, Ranking, Entfernung, Oeffnungszeiten, SEO. Eintraege werden nie ausgeblendet.
+Daten: Pexels-Bilder bleiben unveraendert in der Datenbank (nur Anzeige). Echte Fotos (Betreiber, Commons usw.) bleiben sichtbar.
+Rollback: Theme 353.10.3 erneut installieren.
+Grenzen: Commons-/Panoramax-/KartaView-Bilder bei Lokalen unveraendert. Android-App nicht geprueft (nutzt sie diese React-Karten oder eigene, UNKLAR).

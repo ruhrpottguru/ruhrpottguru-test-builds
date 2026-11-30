@@ -184,6 +184,12 @@
     const dayAfter=new Date(now.getFullYear(),now.getMonth(),now.getDate()+2).getTime();
     const spans=eventIsLongRunning(item);
     const hasEnd=Number.isFinite(en)&&en>=st;
+    // V353.12.0: Langlaeufer (Ausstellungen, Dauerangebote) stehen nur im eigenen
+    // Reiter "Laufend"; die Zeitreiter zeigen ausschliesslich echte Startzeiten.
+    if(windowMode==='ongoing'){
+      return spans&&hasEnd&&en>nt&&st<dayAfter;
+    }
+    if(spans&&(windowMode==='now'||windowMode==='today'||windowMode==='tomorrow'||windowMode==='weekend'))return false;
     if(windowMode==='now'){
       const concrete=!spans&&st>=nt-5*60000&&st<=nt+30*60000&&(!hasEnd||en>nt);
       const access=spans?homeEventDayAccess(item,now):null;
@@ -202,7 +208,77 @@
       const longVisit=spans&&st<dayAfter&&hasEnd&&en>nextDay;
       return tomorrowConcrete||overnight||longVisit;
     }
+    if(windowMode==='weekend'){
+      // V353.11.2: Wochenende = Freitag ab 17 Uhr bis Sonntag 24 Uhr (am Samstag/
+      // Sonntag: ab jetzt). Reine Anzeige-Auswahl, gleiche Regeln wie "Morgen".
+      const w=homeEventWeekendRange(now);
+      const concrete=!spans&&st>=w.from&&st<w.to;
+      const overnight=!spans&&st<w.from&&hasEnd&&en>w.from;
+      const longVisit=spans&&st<w.to&&hasEnd&&en>w.from;
+      return concrete||overnight||longVisit;
+    }
     return false;
+  }
+
+  // Zeitraum des Reiters "Am Wochenende". Mo-Do: kommender Freitag 17:00;
+  // Fr: heute 17:00 (oder jetzt, falls später); Sa/So: jetzt. Ende: Montag 0:00.
+  function homeEventWeekendRange(nowDate){
+    const now=nowDate instanceof Date?nowDate:new Date();
+    const dow=now.getDay();
+    const sundayOffset=(7-dow)%7;
+    const to=new Date(now.getFullYear(),now.getMonth(),now.getDate()+sundayOffset+1).getTime();
+    let from;
+    if(dow===0||dow===6)from=now.getTime();
+    else{
+      const fridayOffset=(5-dow+7)%7;
+      from=Math.max(now.getTime(),new Date(now.getFullYear(),now.getMonth(),now.getDate()+fridayOffset,17,0).getTime());
+    }
+    return {from,to};
+  }
+  // Der Reiter "Am Wochenende" wird nur von Donnerstag bis Sonntag angeboten.
+  function homeEventWeekendOffered(nowDate){
+    const dow=(nowDate instanceof Date?nowDate:new Date()).getDay();
+    return dow===4||dow===5||dow===6||dow===0;
+  }
+  // Hinweis fuer Auffuell-Karten ("Als Nächstes in deiner Nähe").
+  function homeEventFallbackHint(item,nowDate){
+    const now=nowDate instanceof Date?nowDate:new Date();
+    const start=item&&item.start instanceof Date?item.start:new Date(item&&item.start||0);
+    if(eventIsLongRunning(item))return 'Als Nächstes · laufende Veranstaltung';
+    if(isNaN(start.getTime()))return 'Als Nächstes';
+    if(start.getTime()<=now.getTime())return 'Als Nächstes · läuft gerade';
+    const two=n=>String(n).padStart(2,'0');
+    const midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+    const dayDiff=Math.round((new Date(start.getFullYear(),start.getMonth(),start.getDate()).getTime()-midnight)/86400000);
+    const names=['So','Mo','Di','Mi','Do','Fr','Sa'];
+    const day=dayDiff===0?'Heute':dayDiff===1?'Morgen':names[start.getDay()]+' '+two(start.getDate())+'.'+two(start.getMonth()+1)+'.';
+    return 'Als Nächstes · '+day+(item.allDay?'':' '+two(start.getHours())+':'+two(start.getMinutes()));
+  }
+  // Mindestens 4 Karten auf der Startseite: Reichen die Treffer des Zeitfensters
+  // nicht, folgen die naechsten anstehenden Termine. Konkrete (auch laufende)
+  // Termine immer VOR Langlaeufern (Regel V296).
+  function homeEventFallbackFill(pool,taken,need,nowDate,concreteOnly){
+    const nt=nowDate.getTime();
+    const dist=x=>Number.isFinite(x&&x.distanceKm)?x.distanceKm:Infinity;
+    const st=x=>{const d=x.start instanceof Date?x.start:new Date(x.start||0);return isNaN(d.getTime())?Infinity:d.getTime();};
+    const en=x=>{const d=x.end instanceof Date?x.end:new Date(x.end||0);return isNaN(d.getTime())?NaN:d.getTime();};
+    const concrete=[],longRun=[];
+    pool.forEach(x=>{
+      if(taken.has(x))return;
+      if(eventIsLongRunning(x)){
+        if(concreteOnly)return;
+        const e=en(x);
+        if(!(Number.isFinite(e)&&e>nt))return;
+        if(st(x)<=nt&&homeEventDayAccess(x,nowDate).state==='closed')return;
+        longRun.push(x);
+      }else{
+        const e=en(x);
+        if(st(x)>nt||(Number.isFinite(e)&&e>nt&&st(x)<=nt))concrete.push(x);
+      }
+    });
+    concrete.sort((a,b)=>st(a)-st(b)||dist(a)-dist(b)||String(a.title||'').localeCompare(String(b.title||''),'de'));
+    longRun.sort((a,b)=>dist(a)-dist(b)||st(a)-st(b)||String(a.title||'').localeCompare(String(b.title||''),'de'));
+    return concrete.concat(longRun).slice(0,need).map(x=>Object.assign({},x,{_rpgFallback:true}));
   }
 
   function homeEventTimeHint(item,windowMode,nowDate){
@@ -211,6 +287,14 @@
     const start=item.start instanceof Date?item.start:new Date(item.start);
     const hhmm=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
     if(eventIsLongRunning(item)){
+      if(windowMode==='ongoing'){
+        const access0=homeEventDayAccess(item,now);
+        if(access0.state==='closed')return 'Heute geschlossen';
+        if(access0.state==='confirmed')return access0.access==='24h'?'Jederzeit zugänglich':'Heute geöffnet'+(access0.until?' · bis '+access0.until:'');
+        const e=item.end instanceof Date?item.end:new Date(item.end||0);
+        return isNaN(e.getTime())?'Läuft aktuell':'Läuft bis '+String(e.getDate()).padStart(2,'0')+'.'+String(e.getMonth()+1).padStart(2,'0')+'.';
+      }
+      if(windowMode==='weekend')return 'Am Wochenende besuchbar · Zeiten prüfen';
       if(windowMode==='tomorrow')return 'Morgen besuchbar · Zeiten prüfen';
       const access=homeEventDayAccess(item,now);
       if(access.state==='confirmed')return access.access==='24h'?'Laut Angaben jederzeit zugänglich':
@@ -218,6 +302,11 @@
       return 'Laufende Veranstaltung · Öffnungszeiten unbekannt';
     }
     if(windowMode==='tomorrow'&&start.getTime()<new Date(now.getFullYear(),now.getMonth(),now.getDate()+1).getTime())return 'Läuft bis morgen';
+    if(windowMode==='weekend'){
+      if(start<=now)return 'Läuft gerade';
+      const names=['So','Mo','Di','Mi','Do','Fr','Sa'];
+      return item.allDay?names[start.getDay()]+' · ganztägig':names[start.getDay()]+' '+hhmm(start);
+    }
     if(windowMode==='now')return start<=now?'Gerade gestartet':'Beginnt in '+Math.ceil((start.getTime()-now.getTime())/60000)+' Min.';
     if(item.allDay)return windowMode==='tomorrow'?'Morgen · ganztägig':'Heute · ganztägig';
     return (windowMode==='tomorrow'?'Morgen ':'Heute ')+hhmm(start);
@@ -455,10 +544,37 @@
             // Rank the final radius-admitted pool, never farther-away candidates.
             if(!home&&priorityEventView)visible.sort(eventPriorityCompare(visible,eventWindow,location,new Date()));
             // Only the Home Event card shortlist gains a time selection.
+            let windowCounts,fallbackCount=0;
             if(home&&eventWindow){
               const now=new Date();
+              const pool=visible;
+              // V353.11.2: Trefferzahl je Zeitfenster (leere Reiter ausblenden).
+              windowCounts={};
+              ['now','today','tomorrow','weekend','ongoing'].forEach(w=>{windowCounts[w]=pool.filter(x=>homeEventMatchesTime(x,w,now)).length;});
               visible=visible.filter(x=>homeEventMatchesTime(x,eventWindow,now));
               visible.sort(eventPriorityCompare(visible,eventWindow,location,now));
+              if(eventWindow==='ongoing'){
+                const dist=x=>Number.isFinite(x&&x.distanceKm)?x.distanceKm:Infinity;
+                const t=v=>{const d=v instanceof Date?v:new Date(v||0);return isNaN(d.getTime())?Infinity:d.getTime();};
+                visible.sort((a,b)=>dist(a)-dist(b)||t(a.end)-t(b.end)||String(a.title||'').localeCompare(String(b.title||''),'de'));
+              }else if(eventWindow==='now'||eventWindow==='today'){
+                // V353.11.2b: bereits gestartete, noch laufende konkrete Termine
+                // stehen vor den Langlaeufern (Regel: Laufendes vor Langlaeufern).
+                const nt=now.getTime();
+                const matchedSet=new Set(visible);
+                const timeOf=v=>{const d=v instanceof Date?v:new Date(v||0);return isNaN(d.getTime())?NaN:d.getTime();};
+                const running=pool.filter(x=>!matchedSet.has(x)&&!eventIsLongRunning(x)&&timeOf(x.start)<=nt&&timeOf(x.end)>nt)
+                  .sort((a,b)=>timeOf(b.start)-timeOf(a.start)||(a.distanceKm||0)-(b.distanceKm||0))
+                  .map(x=>Object.assign({},x,{_rpgRunning:true}));
+                const concrete=visible.filter(x=>!eventIsLongRunning(x));
+                visible=concrete.concat(running);
+              }
+              visible=visible.slice(0,4);
+              if(visible.length<4&&eventWindow!=='ongoing'&&eventWindow!=='now'){
+                const fill=homeEventFallbackFill(pool,new Set(visible),4-visible.length,now,true);
+                fallbackCount=fill.length;
+                visible=visible.concat(fill);
+              }
             }
             visible=home?visible.slice(0,4):visible;
             const baseItems=visible.slice();
@@ -466,7 +582,7 @@
             const mediaTail=home?[]:baseItems.slice(300);
             let localItems=baseItems;
             if(typeof RPG.diversifyEventMediaLocal==='function')localItems=RPG.diversifyEventMediaLocal(mediaHead).concat(mediaTail);
-            if(live)setState({loading:false,error:'',items:localItems,effectiveRadius:effective});
+            if(live)setState({loading:false,error:'',items:localItems,effectiveRadius:effective,windowCounts,fallbackCount});
             // V298 remains display-only: legacy Symbolfotos are hidden before the
             // first paint and only theme-matching replacements may appear later.
             // Event count/order, radius, ET4 media and persisted assignments stay untouched.
@@ -480,7 +596,7 @@
                 if(!live||!Array.isArray(diverse)||diverse.length!==mediaHead.length)return;
                 const compare=Array.isArray(localItems)&&localItems.length===baseItems.length?localItems:baseItems;
                 const changed=diverse.some((x,i)=>String(x&&x.displayImageUrl||'')!==String(compare[i]&&compare[i].displayImageUrl||''));
-                if(changed)setState({loading:false,error:'',items:diverse.concat(mediaTail),effectiveRadius:effective});
+                if(changed)setState({loading:false,error:'',items:diverse.concat(mediaTail),effectiveRadius:effective,windowCounts,fallbackCount});
               }).catch(()=>{if(mediaKey)homeEventMediaCache.current.delete(mediaKey);});
             }
             return;
@@ -540,11 +656,30 @@
       return()=>{window.clearInterval(id);document.removeEventListener('visibilitychange',refreshVisible);};
     },[category]);
     const s=useCategoryItems(category,location,radius,true,'',category==='events'?eventWindow:'',category==='events'?eventRefresh:0);
-    const eventSubtitles={now:'Was startet jetzt gleich in deiner Nähe?',today:'Was steht heute noch an?',tomorrow:'Was steht morgen an?'};
+    const eventPicked=useRef(false);
+    useEffect(()=>{
+      // Ist das Standard-Fenster leer und hat der Nutzer noch nichts gewählt,
+      // wird automatisch das nächste Fenster mit Treffern gezeigt.
+      if(category!=='events'||eventPicked.current||s.loading)return;
+      const c=s.windowCounts;
+      if(!c||c[eventWindow]>0)return;
+      const order=['today','tomorrow'].concat(homeEventWeekendOffered(new Date())?['weekend']:[]).concat(['ongoing']);
+      const next=order.find(w=>w!==eventWindow&&c[w]>0);
+      if(next)setEventWindow(next);
+    },[category,s.loading,s.windowCounts,eventWindow]);
+    const eventSubtitles={now:'Was startet jetzt gleich in deiner Nähe?',today:'Was steht heute noch an?',tomorrow:'Was steht morgen an?',weekend:'Was steht am Wochenende an?',ongoing:'Ausstellungen und Dauerangebote in deiner Nähe'};
     const header=h(C.LegacyHomeSectionHeader,{category,location,radius:s.effectiveRadius,url,onLocation,subtitle:category==='events'?eventSubtitles[eventWindow]:null,
       onAllClick:category==='events'?e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)storeHomeEventPriority(eventWindow,location,radius);}:null});
-    const eventSwitch=category==='events'?h('div',{className:'rg-home-event-time-switch',role:'group','aria-label':'Zeitraum für Veranstaltungen auswählen'},
-      [['now','Jetzt'],['today','Heute noch'],['tomorrow','Morgen']].map(([value,label])=>h('button',{type:'button',key:value,className:'rg-home-event-time-button'+(eventWindow===value?' is-active':''),'aria-pressed':eventWindow===value?'true':'false',onClick:()=>setEventWindow(value)},label))
+    // Leere Reiter werden ausgeblendet; der gewählte Reiter bleibt immer sichtbar.
+    // Solange noch keine Zahlen vorliegen, gelten die drei Standard-Reiter.
+    const eventTabs=category==='events'?(()=>{
+      const all=[['now','Jetzt'],['today','Heute noch'],['tomorrow','Morgen'],['weekend','Am Wochenende'],['ongoing','Laufend']];
+      const c=s.windowCounts;
+      if(!c)return all.filter(t=>t[0]!=='weekend'&&t[0]!=='ongoing');
+      return all.filter(([w])=>w===eventWindow||(c[w]>0&&(w!=='weekend'||homeEventWeekendOffered(new Date()))));
+    })():[];
+    const eventSwitch=category==='events'&&eventTabs.length>1?h('div',{className:'rg-home-event-time-switch',role:'group','aria-label':'Zeitraum für Veranstaltungen auswählen'},
+      eventTabs.map(([value,label])=>h('button',{type:'button',key:value,className:'rg-home-event-time-button'+(eventWindow===value?' is-active':''),'aria-pressed':eventWindow===value?'true':'false',onClick:()=>{eventPicked.current=true;setEventWindow(value);}},label))
     ):null;
     const eventBetaNote=null;
     if(s.loading)return h('section',{className:'rg-home-module rg-home-category-module rg-home-category-module-'+category},header,h('div',{className:'rg-home-category-module-body'},eventSwitch,eventBetaNote,h(HomeCategorySkeleton,{category})));
@@ -555,10 +690,13 @@
 
     let body;
     if(!items.length){
-      const empty=category==='events'?(eventWindow==='now'?'Gerade startet hier keine Veranstaltung innerhalb von 30 Minuten.':eventWindow==='tomorrow'?'Für morgen werden hier derzeit keine passenden Termine angezeigt.':'Für heute werden hier derzeit keine passenden Termine mehr angezeigt.'):'Aktuell keine passenden Treffer im Umkreis.';
+      const empty=category==='events'?(eventWindow==='now'?'Gerade startet nichts. Schau bei „Heute noch“.':eventWindow==='ongoing'?'Zurzeit sind hier keine Ausstellungen oder Dauerangebote bekannt.':eventWindow==='tomorrow'?'Für morgen werden hier derzeit keine passenden Termine angezeigt.':'Für heute werden hier derzeit keine passenden Termine mehr angezeigt.'):'Aktuell keine passenden Treffer im Umkreis.';
       body=h('div',{className:'rg-home-live-empty',role:'status'},empty);
     }else if(category==='events'){
-      body=h('div',{className:'rg-home-events-track'},items.map(item=>h(C.LegacyOverlayCard,{key:item._rpgNearTermKey||item.id,item,onOpen:trackedOpen,timeHint:homeEventTimeHint(item,eventWindow,new Date()),className:'rg-home-event-mag-card'})));
+      const noMatch=s.fallbackCount>0&&s.fallbackCount>=items.length;
+      body=h(RPG.Fragment,null,
+        noMatch?h('p',{className:'rg-home-event-fallback-note',role:'status'},'Als Nächstes in deiner Nähe'):null,
+        h('div',{className:'rg-home-events-track'},items.map(item=>h(C.LegacyOverlayCard,{key:item._rpgNearTermKey||item.id,item,onOpen:trackedOpen,timeHint:item._rpgRunning?'Läuft gerade':item._rpgFallback?homeEventFallbackHint(item,new Date()):homeEventTimeHint(item,eventWindow,new Date()),className:'rg-home-event-mag-card'}))));
     }else if(category==='food'){
       body=h('div',{className:'rg-home-food-grid'},items.map(item=>h(C.LegacyOverlayCard,{key:item.id,item,onOpen:trackedOpen,className:'rg-home-food-mag-card'})));
     }else if(category==='highlights'){
@@ -1168,6 +1306,7 @@
             h('button',{type:'button',className:'rpgx-kommrum-trigger',title:'Freunde zu diesem Büdchen einladen',onClick:e=>sharing.open('invite',e)},'🍻 Komm rum, ich bin hier!')
           ),
           item.openingHours?h('section',{className:'rpgx-bude-detail-section'},h(standalone?'h2':'h3',{style:standalone?{fontSize:'14px',fontWeight:700,margin:'0 0 8px'}:undefined},'Öffnungszeiten'),h('p',null,RPG.formatOpeningHours(item.openingHours))):h('section',{className:'rpgx-bude-unknown'},h('strong',null,'Öffnungszeiten nicht bekannt'),h('p',null,'Weißt du mehr? Hilf mit, den Radar besser zu machen.')),
+          C.PlaceFacts?h(C.PlaceFacts,{item}):null,
           item.description?h('section',{className:'rpgx-bude-detail-section'},h(standalone?'h2':'h3',{style:standalone?{fontSize:'14px',fontWeight:700,margin:'0 0 8px'}:undefined},'Über dieses Büdchen'),h('p',null,item.description)):null,
           h('section',{className:'rpgx-bude-community'},h(standalone?'h2':'h3',{style:standalone?{fontSize:'14px',fontWeight:700,margin:'0 0 8px'}:undefined},'Gemeinsam fürs Revier'),
             h('button',{type:'button',className:'rpgx-report-item',onClick:()=>setReport('contribution')},'Daten ergänzen oder Bild hochladen')

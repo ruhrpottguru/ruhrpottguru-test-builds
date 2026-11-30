@@ -1,0 +1,7 @@
+PottFuchs Theme 353.11.1 - Food: nur Fotos aus eigenen Quellen
+Basis: 353.11.0 (SHA-256 dafbb580e90ed191cb16799be86fc45029d242117e2b3fcc8829aa88b451f235).
+Entscheidung Nutzer 07.11.2026 22:54: Auch Umgebungs-/Strassenfotos bei Lokalen (Commons, KartaView, Panoramax) nicht zeigen. Anlass: Veganland (Commons-Umgebungsfoto), City Grill (Foto eines Automaten).
+Geaendert: src/react-app/api.js (RPG.normalizePlace: bei Food nur Quellen official-source, regional-tourism, regional-open-data, community_upload; Bild ohne Quellenangabe bleibt), tests/v353-11-food-symbol.cjs, style.css (Version).
+Nicht geaendert: Datenbank, Plugin, REST, Suche, Filter, Ranking, Entfernung, Oeffnungszeiten, SEO, Events, andere Kategorien. Eintraege werden nie ausgeblendet.
+Nicht geprueft: Qualitaet der Bilder aus 'official-source' (1249 Lokale) und 'regional-tourism' (76).
+Rollback: Theme 353.11.0 oder 353.10.3 erneut installieren.

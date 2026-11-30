@@ -2375,6 +2375,8 @@ body.rpgx-modal-open{
   .rg-home-category-module-events .rg-home-event-time-hint{font-size:.68rem}
 }
 
+.rg-home-category-module-events .rg-home-event-fallback-note{margin:0 0 10px;color:#f3f4f6;font-size:.85rem;font-weight:700;line-height:1.35}
+
 /* Beta notice applies only to the Home Events tomorrow selector. */
 .rg-home-category-module-events .rg-home-event-beta-note{margin:0 0 10px;color:#cbd5e1;font-size:.76rem;line-height:1.4}
 
@@ -2505,3 +2507,23 @@ body.rpgx-share-dialog-open{overflow:hidden!important}
 .rpgx-special-ssr h3{font-size:1rem;font-weight:700;margin:1rem 0 .25rem}
 .rpgx-special-ssr-list{margin:.75rem 0 0 1.25rem;padding:0;list-style:disc}
 .rpgx-special-ssr a{color:#f59e0b;text-decoration:underline}
+
+.rpgx-food-symbol{place-items:start center;padding-top:16%;font-size:0;background:#1a2540}
+.rpgx-food-symbol-glyph{font-size:64px;line-height:1;display:block}
+.rpgx-fs-doener{background:#5a2a12}.rpgx-fs-burger{background:#5c3b0b}.rpgx-fs-pizza{background:#5a1620}.rpgx-fs-cafe{background:#3a2a1e}
+.rpgx-fs-eis{background:#4a1f3d}.rpgx-fs-vegan{background:#0f3d33}.rpgx-fs-baeckerei{background:#4a3513}.rpgx-fs-asia,.rpgx-fs-sushi{background:#4a1d2a}
+.rpgx-fs-huhn{background:#5a3a12}.rpgx-fs-fisch{background:#10394f}.rpgx-fs-grill{background:#4f1d14}.rpgx-fs-bar{background:#3b2a12}
+.rpgx-fs-pasta{background:#5a2a1c}.rpgx-fs-standard{background:#1a2540}
+
+/* V353.12.0 — Startseite Events: Laufend-Reiter, mobile Filterzeile, ruhigere Karten. */
+.rg-home-category-module-events .rg-home-event-time-hint{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+@media(max-width:620px){
+  .rg-home-category-module-events .rg-home-event-time-switch{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-right:-12px;padding-right:12px;scroll-snap-type:x proximity}
+  .rg-home-category-module-events .rg-home-event-time-switch::-webkit-scrollbar{display:none}
+  .rg-home-category-module-events .rg-home-event-time-button{flex:0 0 auto;white-space:nowrap;scroll-snap-align:start}
+  .rg-home-category-module-events .rg-home-events-track{scrollbar-width:none}
+  .rg-home-category-module-events .rg-home-events-track::-webkit-scrollbar{display:none}
+  .rg-home-category-module-events .rg-home-live-location{display:none}
+  .rg-home-category-section-actions .rg-home-all-button{font-size:.74rem;padding:.3rem .6rem;min-height:0}
+  .rpgx-feedback-fab{bottom:64px;right:8px;padding:6px 10px;font-size:11px;opacity:.88}
+}

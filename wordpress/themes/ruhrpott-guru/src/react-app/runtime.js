@@ -256,7 +256,23 @@
     (Array.isArray(item.labels)?item.labels:[]).forEach(add);
     if(category==='food')RPG.foodOfficialTagsForItem(item).forEach(add);
     add(item.subtitle);
-    return out.slice(0,6);
+    // V353.13: clear-yes facts from the source data are filterable facets.
+    // They are appended after the capped type labels so they never push a
+    // venue type out of the list.
+    const base=out.slice(0,6);
+    RPG.placeFeatureTags(item).forEach(label=>{const key=RPG.tagSlug(label);if(key&&!seen.has(key)){seen.add(key);base.push(label);}});
+    return base;
+  };
+  // V353.13: only explicit "yes" values count. limited/no/missing never create a chip.
+  RPG.placeFeatureTags = function(item){
+    const t=item&&item.tags&&typeof item.tags==='object'?item.tags:{};
+    const yes=k=>{const v=String(t[k]==null?'':t[k]).trim().toLowerCase();return v==='yes'||v==='true'||v==='1';};
+    const out=[];
+    if(yes('wheelchair'))out.push('Rollstuhlgerecht');
+    if(yes('outdoor_seating'))out.push('Außenplätze');
+    if(yes('delivery'))out.push('Lieferung');
+    if(yes('payment:debit_cards')||yes('payment:credit_cards'))out.push('Kartenzahlung');
+    return out;
   };
   RPG.categoryTagUrl = function(category,label,radius,contextItem){
     const slug=RPG.tagSlug(label);

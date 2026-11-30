@@ -1,0 +1,8 @@
+V353.13.0 – Eigenschaften als Filter-Chips (Freigabe "Freigabe Filter" vom 27.11.2026)
+Neu in "Mehr davon entdecken" (Food, Highlights, Kultur, Aktivitäten; nicht Events, nicht Büdchen-Layer):
+Rollstuhlgerecht, Außenplätze, Lieferung, Kartenzahlung.
+Regel: nur eindeutiges "yes" aus den Quelldaten (wheelchair, outdoor_seating, delivery, payment:debit_cards/credit_cards). limited/no/fehlend erzeugt keinen Chip.
+Filter nutzt bestehende Mechanik (categoryFilterTags). Kombinierbar mit Kategorie-Chips ueber bestehende URL ?rg_tag=.
+Kartenliste liefert die Tags bereits (live geprueft). Kein Plugin-, REST-, Ranking-, Radius- oder Klassifikationseingriff.
+Datei: src/react-app/runtime.js (RPG.placeFeatureTags, categoryFilterTags). Test: tests/v353-13-feature-filter-chips.cjs
+Rollback: Theme 353.12.2 neu installieren.

@@ -1,0 +1,5 @@
+Places 1.10.206 - Redirect-Schleife bei Sonderzeichen im Namen (Freigabe "Freigabe Redirect-Fix", 27.11.2026)
+Ursache: maybe_render_seo_landing_v101096 verglich den bereits dekodierten Request-Pfad ("caffe³") mit dem kodierten Pfad der Canonical-URL (sanitize_title liefert Nicht-ASCII als %c2%b3). Nie gleich -> 301 auf sich selbst -> Endlosschleife (GSC: Umleitungsfehler).
+Fix: neue Hilfsfunktion seo_same_path_v101206 vergleicht beide Seiten dekodiert. Betrifft /ort/ und /veranstaltung/. Canonicals, Sitemap, Slugs unveraendert; falsche Slugs/Staedte werden weiter per 301 korrigiert.
+Test: php RP_PLACES_V101206_REDIRECT_SCHLEIFE_TEST.php (32 Pruefungen; sanitize_title wird nachgebildet, kein echtes WordPress).
+Rollback: Places 1.10.205 neu installieren.

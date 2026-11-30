@@ -501,11 +501,13 @@
     }finally{if(loaded&&loaded.close)loaded.close();}
   }
 
+  function FoodFallback(item){const s=RPG.foodSymbol(item);return div({className:'rpgx-image-fallback rpgx-food-symbol rpgx-fs-'+s.key,'aria-hidden':'true'},span({className:'rpgx-food-symbol-glyph'},s.glyph));}
+
   function Media(props) {
     const media=useMedia(props.item), image=media.image;
     if(image){const crop=cropForImage(props.item,image,'card',null);return h('img',{src:image,alt:'',style:mediaCropStyle(crop),loading:props.eager?'eager':'lazy',decoding:'async',referrerPolicy:'no-referrer',onLoad:mediaCropOnLoad(crop,media.onLoad),onError:media.onError});}
     if(props.communityPhoto&&props.item.category==='activities'&&media.settled)return h(CommunityPhotoPlaceholder);
-    return div({className:'rpgx-image-fallback'},props.item.category==='food'?'🍴':props.item.category==='events'?'🎟️':props.item.category==='culture'?'🎨':props.item.category==='activities'?'⚡':'🏭');
+    return (props.item.category==='food'?FoodFallback(props.item):div({className:'rpgx-image-fallback'},props.item.category==='events'?'🎟️':props.item.category==='culture'?'🎨':props.item.category==='activities'?'⚡':'🏭'));
   }
 
   const CONTRIBUTION_FIELDS={
@@ -879,7 +881,7 @@
     if(item.city)metaNodes.push(span({key:'city',className:'rpgx-card-city'},'📍 '+item.city));
     if(Number.isFinite(item.distanceKm))metaNodes.push(span({key:'distance',className:'rpgx-card-distance'},'↗ '+RPG.formatDistance(item.distanceKm)));
     if(date)metaNodes.push(span({key:'date',className:'rpgx-card-date'},'📅 '+date));
-    const mediaNode=image?h('img',{src:image,alt:'',style:mediaCropStyle(cropForImage(item,image,'card',null)),loading:large?'eager':'lazy',decoding:'async',referrerPolicy:'no-referrer',onLoad:mediaCropOnLoad(cropForImage(item,image,'card',null),media.onLoad),onError:media.onError}):communityPhoto?h(CommunityPhotoPlaceholder):div({className:'rpgx-image-fallback'},item.category==='food'?'🍴':item.category==='events'?'🎟️':item.category==='culture'?'🎨':item.category==='activities'?'⚡':'🏭');
+    const mediaNode=image?h('img',{src:image,alt:'',style:mediaCropStyle(cropForImage(item,image,'card',null)),loading:large?'eager':'lazy',decoding:'async',referrerPolicy:'no-referrer',onLoad:mediaCropOnLoad(cropForImage(item,image,'card',null),media.onLoad),onError:media.onError}):communityPhoto?h(CommunityPhotoPlaceholder):(item.category==='food'?FoodFallback(item):div({className:'rpgx-image-fallback'},item.category==='events'?'🎟️':item.category==='culture'?'🎨':item.category==='activities'?'⚡':'🏭'));
     const content=h(RPG.Fragment,null,
       div({className:'rpgx-card-media'},mediaNode,item.category==='events'?h(EventTypeBadge,{item}):null,item.category==='events'&&item.partnerItem?span({className:'rpgx-event-media-kind is-partner'},item.partnerItem.adLabel):null,item.category==='events'&&eventMediaLabel?span({className:'rpgx-event-media-kind '+(eventMediaKind==='symbolic'?'is-symbolic':eventMediaKind==='context'?'is-context':'is-original')},eventMediaLabel):null,item.routeIndustrial&&usefulCardBadge(item.routeBadge,item)?span({className:'rpgx-route-type-badge'},usefulCardBadge(item.routeBadge,item)):null),
       div({className:'rpgx-card-overlay'},
@@ -1240,6 +1242,69 @@
   // V96: Source-owned reconstruction of the original AI-Studio detail modal.
   // It intentionally keeps the proven V94 visual hierarchy while removing the
   // image badges requested in V91/V92. Mobile always starts at the top edge.
+  // V353.12.1: Steckbrief fuer Orte (nicht Events). Spiegelt die serverseitige
+  // Ortsseite (Places 1.10.205): zeigt nur vorhandene Quelldaten, nichts erzeugt.
+  const PLACE_CUISINE_LABELS={greek:'Griechisch',italian:'Italienisch',german:'Deutsch',regional:'Regional',turkish:'Türkisch',kebab:'Döner/Kebab',pizza:'Pizza',burger:'Burger',asian:'Asiatisch',chinese:'Chinesisch',japanese:'Japanisch',sushi:'Sushi',thai:'Thailändisch',vietnamese:'Vietnamesisch',indian:'Indisch',mexican:'Mexikanisch',spanish:'Spanisch',french:'Französisch',american:'Amerikanisch',steak_house:'Steak',seafood:'Fisch & Meeresfrüchte',fish:'Fisch',ice_cream:'Eis',coffee_shop:'Café',cake:'Kuchen',bakery:'Bäckerei',sandwich:'Sandwiches',chicken:'Hähnchen',fish_and_chips:'Fish & Chips',balkan:'Balkan',brazilian:'Brasilianisch',portuguese:'Portugiesisch',arab:'Arabisch',lebanese:'Libanesisch',persian:'Persisch',korean:'Koreanisch',vegetarian:'Vegetarisch',vegan:'Vegan',international:'International',mediterranean:'Mediterran',bavarian:'Bayerisch',curry:'Currywurst/Curry',pasta:'Pasta',tapas:'Tapas',crepe:'Crêpes',waffle:'Waffeln',donut:'Donuts',kumpir:'Kumpir'};
+  function placeFactRows(item){
+    const t=(item&&item.tags&&typeof item.tags==='object')?item.tags:{};
+    const g=k=>String(t[k]==null?'':t[k]).trim();
+    const yes=k=>{const v=g(k).toLowerCase();return v==='yes'||v==='true'||v==='1'||v==='only';};
+    const rows=[];const add=(l,v)=>{if(v)rows.push([l,v]);};
+    const c=[];g('cuisine').split(/[;,]/).forEach(v=>{const k=v.trim().toLowerCase();if(PLACE_CUISINE_LABELS[k]&&!c.includes(PLACE_CUISINE_LABELS[k]))c.push(PLACE_CUISINE_LABELS[k]);});
+    add('Küche',c.join(', '));
+    const d=[];[['diet:vegan','Vegan'],['diet:vegetarian','Vegetarisch'],['diet:gluten_free','Glutenfrei'],['diet:halal','Halal'],['diet:kosher','Koscher']].forEach(([k,l])=>{const v=g(k).toLowerCase();if(v==='yes'||v==='only')d.push(l+(v==='only'?' (ausschließlich)':''));});
+    add('Ernährung',d.join(', '));
+    const seat=[];if(yes('indoor_seating'))seat.push('Innenplätze');if(yes('outdoor_seating'))seat.push('Außenplätze');if(/^\d+$/.test(g('capacity')))seat.push(g('capacity')+' Plätze');
+    add('Sitzplätze',seat.join(', '));
+    const svc=[];if(yes('takeaway'))svc.push('Zum Mitnehmen');if(yes('delivery'))svc.push('Lieferung');if(yes('drive_through'))svc.push('Drive-in');
+    const res=g('reservation').toLowerCase();if(res==='yes'||res==='required'||res==='recommended')svc.push(res==='required'?'Reservierung erforderlich':res==='recommended'?'Reservierung empfohlen':'Reservierung möglich');
+    add('Service',svc.join(', '));
+    const off=[];const lot=g('lottery').toLowerCase();if(lot&&lot!=='no')off.push('Lotto-Annahmestelle');if(yes('tobacco'))off.push('Tabakwaren');
+    const po=g('post_office');if(po&&po.toLowerCase()!=='no'){const pb=g('post_office:brand')||g('post_office:service_provider');off.push('Paket- und Postservice'+(pb?' ('+pb.replace(/;/g,', ')+')':''));}
+    add('Angebot',off.join(', '));
+    const pay=[];[['payment:cash','Bar'],['payment:debit_cards','Girocard/EC'],['payment:credit_cards','Kreditkarte'],['payment:contactless','Kontaktlos']].forEach(([k,l])=>{if(yes(k))pay.push(l);});
+    add('Zahlung',pay.join(', '));
+    const acc=[];const wc=g('wheelchair').toLowerCase();const wm={yes:'Rollstuhlgerecht',limited:'Eingeschränkt rollstuhlgeeignet',no:'Nicht rollstuhlgeeignet'};if(wm[wc])acc.push(wm[wc]);
+    if(g('toilets:wheelchair').toLowerCase()==='yes')acc.push('Rollstuhlgerechte Toilette');else if(yes('toilets'))acc.push('Toilette vorhanden');
+    const ia=g('internet_access').toLowerCase();if(ia==='wlan'||ia==='wifi'||ia==='yes')acc.push('WLAN');
+    const dog=g('dog').toLowerCase();if(dog==='yes'||dog==='leashed')acc.push(dog==='leashed'?'Hunde an der Leine erlaubt':'Hunde erlaubt');
+    add('Ausstattung & Zugang',acc.join(', '));
+    const fee=g('fee').toLowerCase();if(fee==='no')add('Eintritt','Kostenlos');else if(fee==='yes'){const ch=g('charge');add('Eintritt',ch?'Kostenpflichtig ('+ch+')':'Kostenpflichtig');}
+    add('Preisniveau',g('rg:price_tier'));
+    add('Betreiber',g('operator'));
+    const sd=g('start_date');if(sd&&/^\d{4}([-\/]\d{2}){0,2}$|^~?\d{3,4}$|^C\d{2}$/.test(sd))add('Baujahr',sd.replace(/^~/,''));
+    add('Architekt',g('architect'));
+    if(g('heritage')&&g('heritage').toLowerCase()!=='no')add('Denkmal','Denkmalgeschützt');
+    const rel={christian:'Christlich',muslim:'Islamisch',jewish:'Jüdisch',buddhist:'Buddhistisch',hindu:'Hinduistisch'};
+    const den={catholic:'römisch-katholisch',roman_catholic:'römisch-katholisch',protestant:'evangelisch',lutheran:'evangelisch-lutherisch',evangelical:'evangelisch',orthodox:'orthodox',greek_orthodox:'griechisch-orthodox',new_apostolic:'neuapostolisch',free_church:'freikirchlich',baptist:'baptistisch',methodist:'methodistisch'};
+    const rv=[];if(rel[g('religion').toLowerCase()])rv.push(rel[g('religion').toLowerCase()]);if(den[g('denomination').toLowerCase()])rv.push(den[g('denomination').toLowerCase()]);
+    add('Konfession',rv.join(', '));
+    return rows;
+  }
+  function placeContactLinks(item){
+    const t=(item&&item.tags&&typeof item.tags==='object')?item.tags:{};
+    const first=(...ks)=>{for(const k of ks){const v=String(t[k]==null?'':t[k]).trim();if(v)return v.split(';')[0].trim();}return '';};
+    const out=[];
+    const ph=first('phone','contact:phone')||String(item&&item.phone||'').trim();
+    if(ph){const tel=ph.replace(/[^0-9+]/g,'');if(tel)out.push({key:'tel',href:'tel:'+tel,label:ph});}
+    const em=first('email','contact:email');if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))out.push({key:'mail',href:'mailto:'+em,label:em});
+    [['contact:facebook','Facebook'],['facebook','Facebook'],['contact:instagram','Instagram'],['instagram','Instagram']].forEach(([k,l])=>{const u=String(t[k]==null?'':t[k]).trim();if(/^https?:\/\//i.test(u)&&!out.some(o=>o.label===l))out.push({key:k,href:u,label:l,ext:true});});
+    return out;
+  }
+  function PlaceFacts({item}){
+    if(!item||item.category==='events')return null;
+    const rows=placeFactRows(item),contact=placeContactLinks(item);
+    if(!rows.length&&!contact.length)return null;
+    return div({className:'rpgx-place-facts p-4 bg-slate-950/70 rounded-2xl border border-slate-800'},
+      h('h3',{className:'text-xs font-bold text-slate-400 uppercase tracking-wider mb-2'},'Steckbrief'),
+      h('dl',{className:'grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2'},
+        rows.map(([l,v])=>div({key:l,className:'min-w-0'},h('dt',{className:'text-[11px] font-bold text-slate-500 uppercase tracking-wider'},l),h('dd',{className:'text-sm font-semibold text-slate-100'},v))),
+        contact.length?div({key:'kontakt',className:'min-w-0'},h('dt',{className:'text-[11px] font-bold text-slate-500 uppercase tracking-wider'},'Kontakt'),h('dd',{className:'text-sm font-semibold text-amber-300 flex flex-wrap gap-x-3'},contact.map(o=>a({key:o.key,href:o.href,className:'underline',target:o.ext?'_blank':undefined,rel:o.ext?'noopener noreferrer nofollow':undefined},o.label)))):null
+      ),
+      rows.length?h('p',{className:'text-[11px] text-slate-500 mt-2'},'Angaben aus OpenStreetMap-Daten (© OpenStreetMap-Mitwirkende) und PottFuchs-Quellen.'):null
+    );
+  }
+
   function DetailOverlay({item,onClose,onNavigate,onTagFilter,standalone=false,overviewUrl=''}) {
     // V298 semantic replacements are correctness fixes, not decorative list-card
     // diversity. Keep a strict theme-matched replacement in the detail view too.
@@ -1537,6 +1602,7 @@
               )
             )
           ),
+          item.category!=='events'?h(PlaceFacts,{item}):null,
           description?div({className:standalone?'rpgx-detail-landing-description':undefined},
             h('h3',{className:'text-lg font-extrabold text-white mb-2'},'Darum geht’s'),
             div({className:'text-sm text-slate-300 leading-relaxed'},
@@ -1627,5 +1693,5 @@
     );
   }
 
-  RPG.Components={FeedbackButton,Header,FavoritesOverlay,FooterNav,LocationModal,Card,SectionHeader,LegacyHomeSectionHeader,LegacyOverlayCard,LegacyCultureRow,DetailOverlay,Media,ContributionForm,CommunityStoryForm,CommunityStories,DetailGallery,ImageAttribution,useSharing,ShareDialog};
+  RPG.Components={FeedbackButton,Header,FavoritesOverlay,FooterNav,LocationModal,Card,SectionHeader,LegacyHomeSectionHeader,LegacyOverlayCard,LegacyCultureRow,DetailOverlay,PlaceFacts,Media,ContributionForm,CommunityStoryForm,CommunityStories,DetailGallery,ImageAttribution,useSharing,ShareDialog};
 })(window);

@@ -49,7 +49,7 @@ const crossMidnight=make(at(23,30),at(2,0,11));
 assert(ctx.match(crossMidnight,'today',now),'Today start before midnight');
 assert(ctx.match(crossMidnight,'tomorrow',now),'Overnight event still runs tomorrow');
 assert.equal(ctx.hint(crossMidnight,'tomorrow',now),'Läuft bis morgen','Overnight event explicitly noted');
-assert(ctx.match(make(at(23,0,9),at(19,0,10)),'today',now),'Valid running multi-day event as today fallback');
+assert(!ctx.match(make(at(23,0,9),at(19,0,10)),'today',now),'V353.12.0: Langläufer nur noch im Reiter Laufend');
 const justBeforeMidnight=new Date(2026,9,10,23,45,0,0);
 assert(ctx.match(make(at(0,10,11),at(1,0,11)),'now',justBeforeMidnight),'Jetzt crosses date boundary');
 assert(!ctx.match(make(at(0,10,11),at(1,0,11)),'today',justBeforeMidnight),'Heute noch respects midnight');

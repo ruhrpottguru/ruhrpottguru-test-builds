@@ -1,0 +1,19 @@
+PottFuchs Theme 353.11.2 - Startseite: Jetzt / Heute noch / Morgen
+
+Geaendert (nur src/react-app/views.js, css/rpg-react-source.css, style.css):
+1. Mindestens 4 Karten: Reichen die Treffer des gewaehlten Zeitfensters nicht, werden
+   die naechsten anstehenden Termine im selben Umkreis aufgefuellt (Hinweis auf der
+   Karte "Als Naechstes · ..."; ohne jeden Treffer zusaetzlich die Zeile
+   "Als Naechstes in deiner Naehe").
+2. Leere Reiter werden ausgeblendet (der gewaehlte bleibt sichtbar; weniger als 2
+   Reiter = keine Reiterleiste). Ist das Standardfenster leer und der Nutzer hat noch
+   nichts gewaehlt, wird automatisch das naechste Fenster mit Treffern gezeigt.
+3. Neuer Reiter "Am Wochenende" (Fr 17 Uhr bis So 24 Uhr; am Sa/So ab jetzt), nur
+   Do-So und nur wenn Treffer vorhanden.
+
+Regel unveraendert: konkrete (auch gerade laufende) Termine stehen immer VOR
+Langlaeufern - im Zeitfenster (eventPriorityCompare) und beim Auffuellen.
+
+Nicht geaendert: REST-Vertraege, Radius, Ranking, Filter, Event-Daten, Android-App.
+Test: node tests/v353-11-2-home-events-min4.cjs
+Rollback: Theme 353.11.1 wieder einspielen.
