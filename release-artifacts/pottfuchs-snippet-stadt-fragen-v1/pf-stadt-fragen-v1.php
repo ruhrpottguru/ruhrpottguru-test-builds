@@ -1,0 +1,190 @@
+/* PottFuchs Stadtseiten: Fragen und Antworten v1 (30.11.2026)
+   Haengt an jede der 53 Stadtseiten (Kinder von Seite 3355) einen sichtbaren Block "Haeufige Fragen zu {Stadt}" an,
+   plus passendes FAQPage-Schema. Jede Antwort wird aus vorhandenen Daten gebaut (Tabellen rg_places und rg_events).
+   Gibt es zu einer Frage keine Daten, entfaellt die Frage. Gibt es weniger als zwei Fragen, erscheint nichts.
+   Nur lesende Datenbankabfragen, Zwischenspeicher (3 Std.), kein REST, kein Cron, keine Aenderung von Seiteninhalten.
+   Laufende Langzeit-Ausstellungen (laenger als 3 Tage) zaehlen nicht als "naechste Termine".
+   Zum Abschalten: Snippet deaktivieren. */
+
+if (!function_exists('pf_stfrag_render')) {
+
+    function pf_stfrag_blocked($name) {
+        $n = preg_replace('/[^a-z0-9]/', '', strtolower(remove_accents((string) $name)));
+        foreach (array('mcdonalds', 'burgerking', 'kfc', 'kentuckyfriedchicken', 'subway', 'dominos', 'pizzahut') as $b) {
+            if (strpos($n, $b) === 0) return true;
+        }
+        return false;
+    }
+
+    function pf_stfrag_lower($s) {
+        return function_exists('mb_strtolower') ? mb_strtolower((string) $s) : strtolower((string) $s);
+    }
+
+    // Anzahl und bis zu 3 Namen (nach quality_score) einer Kategorie in einer Stadt.
+    function pf_stfrag_places($city, $cat) {
+        global $wpdb;
+        $t = $wpdb->prefix . 'rg_places';
+        $n = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$t} WHERE active = 1 AND lifecycle_status = 'active' AND city = %s AND primary_category = %s AND name <> ''",
+            $city, $cat
+        ));
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT id, name FROM {$t}
+             WHERE active = 1 AND lifecycle_status = 'active' AND city = %s AND primary_category = %s AND name <> ''
+             ORDER BY quality_score DESC, id ASC LIMIT 40",
+            $city, $cat
+        ));
+        $names = array();
+        $seen = array();
+        foreach ((array) $rows as $r) {
+            $name = trim((string) $r->name);
+            $k = pf_stfrag_lower($name);
+            if ($name === '' || strlen($name) > 80 || isset($seen[$k]) || pf_stfrag_blocked($name)) continue;
+            $seen[$k] = true;
+            $names[] = $name;
+            if (count($names) >= 3) break;
+        }
+        return array('n' => $n, 'names' => $names);
+    }
+
+    // Bis zu 3 kommende Termine (naechste 30 Tage, hoechstens 3 Tage lang, jeder Titel nur einmal).
+    function pf_stfrag_events($city) {
+        global $wpdb;
+        $t = $wpdb->prefix . 'rg_events';
+        $now = current_time('mysql');
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT id, title, start_at FROM {$t}
+             WHERE status = 'active' AND city = %s AND title <> ''
+               AND start_at >= %s AND start_at <= DATE_ADD(%s, INTERVAL 30 DAY)
+               AND (end_at IS NULL OR end_at <= DATE_ADD(start_at, INTERVAL 3 DAY))
+             ORDER BY start_at ASC, id ASC LIMIT 60",
+            $city, $now, $now
+        ));
+        $out = array();
+        $seen = array();
+        foreach ((array) $rows as $r) {
+            $title = trim((string) $r->title);
+            $k = pf_stfrag_lower($title);
+            $ts = strtotime((string) $r->start_at);
+            if ($title === '' || strlen($title) > 80 || isset($seen[$k]) || !$ts) continue;
+            $seen[$k] = true;
+            $out[] = array('title' => $title, 'date' => date('d.m.Y', $ts));
+            if (count($out) >= 3) break;
+        }
+        return $out;
+    }
+
+    function pf_stfrag_join($names) {
+        $names = array_values($names);
+        $c = count($names);
+        if ($c === 0) return '';
+        if ($c === 1) return $names[0];
+        return implode(', ', array_slice($names, 0, $c - 1)) . ' und ' . $names[$c - 1];
+    }
+
+    // Link auf die Unterseite einer Stadt (restaurants, sehenswuerdigkeiten, kultur, freizeit, veranstaltungen); '' wenn nicht vorhanden.
+    function pf_stfrag_child_url($page_id, $slug) {
+        $ids = get_posts(array(
+            'post_type' => 'page', 'post_status' => 'publish', 'post_parent' => (int) $page_id,
+            'name' => $slug, 'numberposts' => 1, 'fields' => 'ids', 'no_found_rows' => true,
+        ));
+        return $ids ? get_permalink((int) $ids[0]) : '';
+    }
+
+    // Liefert array von array('q' => Frage, 'a_html' => Antwort mit Link, 'a_text' => Antwort ohne Link).
+    function pf_stfrag_build($page_id, $slug, $city) {
+        $items = array();
+        $link = function ($url, $label) {
+            return $url !== '' ? ' <a href="' . esc_url($url) . '">' . esc_html($label) . '</a>.' : '';
+        };
+
+        $d = pf_stfrag_places($city, 'food');
+        if ($d['n'] > 0 && $d['names']) {
+            $txt = 'Bei PottFuchs sind ' . $d['n'] . ' Orte zu Essen und Trinken in ' . $city . ' eingetragen, darunter ' . pf_stfrag_join($d['names']) . '.';
+            $items[] = array('q' => 'Wo kann man in ' . $city . ' essen gehen?', 'text' => $txt,
+                'html' => esc_html($txt) . $link(pf_stfrag_child_url($page_id, 'restaurants'), 'Alle Restaurants & Food in ' . $city));
+        }
+        $d = pf_stfrag_places($city, 'highlights');
+        if ($d['n'] > 0 && $d['names']) {
+            $txt = 'In ' . $city . ' sind ' . $d['n'] . ' Sehenswürdigkeiten und besondere Orte eingetragen, darunter ' . pf_stfrag_join($d['names']) . '.';
+            $items[] = array('q' => 'Welche Sehenswürdigkeiten gibt es in ' . $city . '?', 'text' => $txt,
+                'html' => esc_html($txt) . $link(pf_stfrag_child_url($page_id, 'sehenswuerdigkeiten'), 'Alle Sehenswürdigkeiten in ' . $city));
+        }
+        $ev = pf_stfrag_events($city);
+        if ($ev) {
+            $parts = array();
+            foreach ($ev as $e) $parts[] = $e['title'] . ' (' . $e['date'] . ')';
+            $txt = 'In den nächsten Wochen stehen in ' . $city . ' zum Beispiel ' . pf_stfrag_join($parts) . ' an.';
+            $items[] = array('q' => 'Was ist in ' . $city . ' los?', 'text' => $txt,
+                'html' => esc_html($txt) . $link(pf_stfrag_child_url($page_id, 'veranstaltungen'), 'Alle Veranstaltungen in ' . $city));
+        }
+        $d = pf_stfrag_places($city, 'activities');
+        if ($d['n'] > 0 && $d['names']) {
+            $txt = 'Für die Freizeit sind in ' . $city . ' ' . $d['n'] . ' Orte eingetragen, darunter ' . pf_stfrag_join($d['names']) . '.';
+            $items[] = array('q' => 'Was kann man in ' . $city . ' in der Freizeit unternehmen?', 'text' => $txt,
+                'html' => esc_html($txt) . $link(pf_stfrag_child_url($page_id, 'freizeit'), 'Alle Freizeitaktivitäten in ' . $city));
+        }
+        $d = pf_stfrag_places($city, 'culture');
+        if ($d['n'] > 0 && $d['names']) {
+            $txt = 'In ' . $city . ' sind ' . $d['n'] . ' Kulturorte eingetragen, darunter ' . pf_stfrag_join($d['names']) . '.';
+            $items[] = array('q' => 'Gibt es Kultur in ' . $city . '?', 'text' => $txt,
+                'html' => esc_html($txt) . $link(pf_stfrag_child_url($page_id, 'kultur'), 'Alle Kultur in ' . $city));
+        }
+        return $items;
+    }
+
+    function pf_stfrag_render($page_id) {
+        $post = get_post($page_id);
+        if (!$post) return '';
+        $slug = $post->post_name;
+        $key = 'pf_stfrag_v1_' . $page_id . '_' . current_time('Ymd');
+        $cached = get_transient($key);
+        if (is_string($cached)) return $cached;
+
+        global $wpdb;
+        $city = (string) $wpdb->get_var($wpdb->prepare(
+            "SELECT city FROM {$wpdb->prefix}rg_places WHERE municipality_slug = %s AND city <> '' LIMIT 1", $slug
+        ));
+        $html = '';
+        if ($city !== '') {
+            $items = pf_stfrag_build($page_id, $slug, $city);
+            if (count($items) >= 2) {
+                $faq = array();
+                $out = '<section class="pf-qa" aria-labelledby="pf-qa-h"><h2 id="pf-qa-h">Häufige Fragen zu ' . esc_html($city) . '</h2>';
+                foreach ($items as $it) {
+                    $out .= '<div class="pf-qa-item"><h3>' . esc_html($it['q']) . '</h3><p>' . $it['html'] . '</p></div>';
+                    $faq[] = array('@type' => 'Question', 'name' => $it['q'],
+                        'acceptedAnswer' => array('@type' => 'Answer', 'text' => $it['text']));
+                }
+                $out .= '</section>';
+                $schema = array('@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $faq);
+                $out .= '<script type="application/ld+json">' . wp_json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '</script>';
+                $html = $out;
+            }
+        }
+        set_transient($key, $html, 3 * HOUR_IN_SECONDS);
+        return $html;
+    }
+}
+
+// Spaet (10000), damit andere Snippets ihre Kacheln und Links vorher einsetzen.
+add_filter('the_content', function ($content) {
+    if (!is_singular('page') || !in_the_loop() || !is_main_query()) return $content;
+    $post = get_post();
+    if (!$post || (int) $post->post_parent !== 3355) return $content;
+    if (strpos($content, 'pf-qa') !== false) return $content;
+    return $content . pf_stfrag_render((int) $post->ID);
+}, 10000);
+
+add_action('wp_head', function () {
+    $post = is_page() ? get_post() : null;
+    if (!$post || (int) $post->post_parent !== 3355) return;
+    echo '<style id="pf-qa-css">'
+        . '.pf-qa{margin:2.5rem 0 2rem}'
+        . '.pf-qa h2{font-size:1.4rem;font-weight:800;margin:0 0 1rem}'
+        . '.pf-qa-item{margin:0 0 1rem;padding:1rem;border:1px solid rgba(148,163,184,.35);border-left:4px solid #f59e0b;border-radius:12px;background:rgba(30,41,59,.7)}'
+        . '.pf-qa-item h3{font-size:1.05rem;font-weight:750;margin:0 0 .4rem;color:#f8fafc}'
+        . '.pf-qa-item p{margin:0;line-height:1.55;color:#e2e8f0}'
+        . '.pf-qa-item a{color:#fbbf24;text-decoration:underline}'
+        . '</style>';
+}, 20);
