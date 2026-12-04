@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RuhrpottGuru Places Backend
  * Description: Persistenter Places-Katalog für Food, Highlights, Kultur und Aktivitäten sowie Spezial-Inventare für Büdchen und „Hier geht’s um die Wurst“ in der Metropole Ruhr. OSM wird nur für Import/Sync verwendet; Besucher lesen aus MySQL. Mit automatischem OSM-Rollback bis der Katalog vollständig validiert ist.
- * Version: 1.10.209
+ * Version: 1.10.210
  * Author: RuhrpottGuru
  * License: GPL-2.0-or-later
  */
@@ -179,7 +179,7 @@ final class RuhrpottGuru_Places_Backend {
     // 0-14 Tage alle 4 Stunden, 0-90 Tage taeglich, kompletter 0-365-Tage-
     // Master woechentlich. Laufende Master-/Supplemental-Wellen werden nie
     // abgebrochen; der Dispatcher wartet, bis der Event-Importpfad frei ist.
-    const VERSION = '1.10.209';
+    const VERSION = '1.10.210';
     const ACTIVITY_V2_SPEC_VERSION = '1.4';
     const SCHEMA_VERSION = '1.10.129';
     const OPTION_STATUS = 'rg_places_status';
@@ -2307,6 +2307,8 @@ final class RuhrpottGuru_Places_Backend {
         $hours=trim((string)$hours);
         if($hours==='')return array();
         if($hours==='24/7')$hours='Mo-Su 00:00-24:00';
+        // 1.10.210: Die geprueften Zeitplaene (rg_place_schedules) stehen deutsch (Di, Mi, Do, So): vor dem Parsen auf die englischen Kuerzel abbilden.
+        $hours=preg_replace(array('/(?<![A-Za-z])Di(?![A-Za-z])/u','/(?<![A-Za-z])Mi(?![A-Za-z])/u','/(?<![A-Za-z])Do(?![A-Za-z])/u','/(?<![A-Za-z])So(?![A-Za-z])/u'),array('Tu','We','Th','Su'),$hours);
         $names=array('Mo'=>'Monday','Tu'=>'Tuesday','We'=>'Wednesday','Th'=>'Thursday','Fr'=>'Friday','Sa'=>'Saturday','Su'=>'Sunday');
         $order=array_keys($names);
         $time='(?:[01]\d|2[0-3]):[0-5]\d|24:00';
@@ -2314,6 +2316,8 @@ final class RuhrpottGuru_Places_Backend {
         foreach(explode(';',$hours) as $part){
             $part=trim($part);
             if($part==='')continue;
+            // 1.10.210: Ruhetage ("Su off", "So geschlossen") ergeben keine Angabe; nicht genannte Tage gelten in schema.org als geschlossen.
+            if(preg_match('/^(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?(?:,(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?)*\s+(?:off|closed|geschlossen)$/u',$part))continue;
             if(!preg_match('/^((?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?(?:,(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?)*)\s+((?:'.$time.')-(?:'.$time.')(?:,\s*(?:'.$time.')-(?:'.$time.'))*)$/',$part,$m))return array();
             $days=array();
             foreach(explode(',',$m[1]) as $d){
