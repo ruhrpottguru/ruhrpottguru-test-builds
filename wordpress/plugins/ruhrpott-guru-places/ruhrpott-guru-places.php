@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RuhrpottGuru Places Backend
  * Description: Persistenter Places-Katalog für Food, Highlights, Kultur und Aktivitäten sowie Spezial-Inventare für Büdchen und „Hier geht’s um die Wurst“ in der Metropole Ruhr. OSM wird nur für Import/Sync verwendet; Besucher lesen aus MySQL. Mit automatischem OSM-Rollback bis der Katalog vollständig validiert ist.
- * Version: 1.10.210
+ * Version: 1.10.211
  * Author: RuhrpottGuru
  * License: GPL-2.0-or-later
  */
@@ -179,7 +179,7 @@ final class RuhrpottGuru_Places_Backend {
     // 0-14 Tage alle 4 Stunden, 0-90 Tage taeglich, kompletter 0-365-Tage-
     // Master woechentlich. Laufende Master-/Supplemental-Wellen werden nie
     // abgebrochen; der Dispatcher wartet, bis der Event-Importpfad frei ist.
-    const VERSION = '1.10.210';
+    const VERSION = '1.10.211';
     const ACTIVITY_V2_SPEC_VERSION = '1.4';
     const SCHEMA_VERSION = '1.10.129';
     const OPTION_STATUS = 'rg_places_status';
@@ -10694,6 +10694,11 @@ RuhrpottGuru";
         }
         $wesel_count = count($this->nearby_rows('food', 51.6572, 6.6186, 1.0, 200, 'all'));
         $valid = $total >= 10000 && $counts['food'] >= 3000 && $counts['highlights'] >= 300 && $counts['culture'] >= 300 && $counts['activities'] >= 300 && $wesel_count >= 50;
+        if (!$valid && get_option(self::OPTION_STATUS) === 'ready') {
+            // 1.10.211: Ein bereits freigegebener Katalog wird nie mehr herabgestuft (das stoppte Event-Laeufe und Ampel).
+            update_option('rg_places_validation_report', array('total'=>$total,'counts'=>$counts,'weselFood1km'=>$wesel_count,'checkedAt'=>current_time('mysql', true),'degraded_kept_ready'=>true), false);
+            return false;
+        }
         if (!$valid) {
             update_option(self::OPTION_STATUS, 'validation_failed', false);
             update_option('rg_places_validation_report', array('total'=>$total,'counts'=>$counts,'weselFood1km'=>$wesel_count,'checkedAt'=>current_time('mysql', true)), false);
@@ -10847,8 +10852,18 @@ RuhrpottGuru";
                 $table = $this->table('places_municipalities');
                 $now = current_time('mysql', true);
                 if ($run_type === 'refresh') {
-                    $this->reconcile_stale_primary_sources_after_snapshot_v1080($municipality['slug'], $start);
-                    $this->mark_missing_after_snapshot($municipality['slug'], $start);
+                    // 1.10.211: Auffaellig kleine Ergebnisse (unter 60 % der bisher aktiven Orte) schalten nichts ab.
+                    $active_before_v101211 = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM ".$this->table('places')." WHERE municipality_slug=%s AND active=1", $municipality['slug']));
+                    if ($active_before_v101211 >= 20 && (int)$stats['accepted'] < (int)floor($active_before_v101211 * 0.6)) {
+                        $guard_v101211 = get_option('rg_places_missing_guard_v101211', array()); if (!is_array($guard_v101211)) $guard_v101211 = array();
+                        $guard_v101211[$municipality['slug']] = array('at'=>current_time('mysql'),'accepted'=>(int)$stats['accepted'],'active_before'=>$active_before_v101211);
+                        update_option('rg_places_missing_guard_v101211', $guard_v101211, false);
+                    } else {
+                        $guard_v101211 = get_option('rg_places_missing_guard_v101211', array());
+                        if (is_array($guard_v101211) && isset($guard_v101211[$municipality['slug']])) { unset($guard_v101211[$municipality['slug']]); update_option('rg_places_missing_guard_v101211', $guard_v101211, false); }
+                        $this->reconcile_stale_primary_sources_after_snapshot_v1080($municipality['slug'], $start);
+                        $this->mark_missing_after_snapshot($municipality['slug'], $start);
+                    }
                 }
                 $wpdb->update($table, array(
                     'status'=>'complete','raw_count'=>count($elements),'imported_count'=>$stats['accepted'],'last_error'=>null,
@@ -18219,6 +18234,8 @@ RuhrpottGuru";
             $bad=(int)$wpdb->get_var("SELECT COUNT(*) FROM $tbl WHERE status='failed'");
             if($old>0)$problems[]='Places/OSM: '.$old.' Kommune(n) seit mehr als 8 Tagen nicht aktualisiert (normal: alle 7 Tage).';
             if($bad>0)$problems[]='Places/OSM: '.$bad.' Kommune(n) mit Status „failed“.';
+            $guard=get_option('rg_places_missing_guard_v101211',array());
+            if(is_array($guard)&&$guard)$problems[]='Places/OSM: Abschaltung übersprungen wegen auffällig kleinem Ergebnis in: '.esc_html(implode(', ',array_keys($guard))).'.';
         }
         // 4) Oeffnungszeiten-Audit laeuft, aber ohne Fortschritt
         $oh=get_option('rg_opening_hours_audit_state_v1108',array());

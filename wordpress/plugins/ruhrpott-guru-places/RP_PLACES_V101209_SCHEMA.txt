@@ -1,0 +1,12 @@
+Places 1.10.209 - Schema der Ortsseiten (04.12.2026)
+Freigabe: Nutzer 04.12.2026 14:34 ("Ja fuer Punkt 1 und 2"). Basis: Places 1.10.208 (Hauptdatei SHA-256 0c630b2e...8d310, byte-gleich mit dem 1.10.208-Paket).
+
+Aenderung (nur Place-JSON-LD auf /ort/{id}/...):
+1) @type statt immer "Place": Restaurant, CafeOrCoffeeShop, BarOrPub, FastFoodRestaurant, FoodEstablishment (Kategorie food ohne Detail-Tag), Museum, Zoo, PerformingArtsTheater, MovieTheater, ArtGallery, AmusementPark, StadiumOrArena, PublicSwimmingPool, BowlingAlley, TouristAttraction, LandmarksOrHistoricalBuildings, Store (Buedchen). Alles andere bleibt "Place".
+2) openingHoursSpecification aus den OSM-Oeffnungszeiten, streng alles-oder-nichts (PH, off, Monate, Kommentare, Sonnenzeiten usw. fuehren zu keiner Angabe). Die Zeiten stehen auch sichtbar auf der Seite.
+3) telephone aus phone/contact:phone (wie im sichtbaren Steckbrief "Kontakt"), erste Nummer, nur Ziffern und uebliche Zeichen, mindestens 6 Ziffern.
+
+Unveraendert: gespeicherte Daten, Klassifikation, Ranking, Canonicals, Titel, Beschreibung, sichtbare Texte, Event-Schema, REST, Sitemaps, Theme, App.
+
+Geprueft: php -l; RP_PLACES_V101209_SCHEMA_TEST.php (52 Pruefungen: Typzuordnung, Zeitumwandlung, Telefon); bestehende Tests 1.10.206, 1.10.207, 1.10.208 laufen weiter. NICHT geprueft: Ausgabe auf der echten Seite, Google-Rich-Results-Test, Android-App (nicht betroffen, Schema nur Web).
+Rollback: Places 1.10.208 neu installieren.

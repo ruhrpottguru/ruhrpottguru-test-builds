@@ -1,0 +1,6 @@
+Places 1.10.210 - Korrektur zu 1.10.209 (04.12.2026)
+Befund nach Installation von 1.10.209 (live, 04.12.2026): Typ (CafeOrCoffeeShop, Restaurant, Store) und telephone erscheinen im Schema, openingHoursSpecification aber bei keinem der drei Testorte (Doebbe 16753, Unperfekthaus 17574, WestLotto 21990).
+Ursache: Die angezeigten, geprueften Zeiten stammen aus rg_place_schedules und sind deutsch geschrieben ("Mo 08:00-22:00; Di ...; So ..."). Der Umwandler aus 1.10.209 kannte nur die englischen Kuerzel (Tu, We, Th, Su). WestLotto hat "Su off".
+Aenderung (nur seo_hours_schema_v101209): deutsche Kuerzel Di, Mi, Do, So werden vor dem Parsen auf Tu, We, Th, Su abgebildet. Ruhetage ("Su off", "So geschlossen") werden uebersprungen (nicht genannte Tage gelten in schema.org als geschlossen). PH, Feiertag, Kommentare, Monate usw. fuehren weiterhin zu keiner Angabe (alles oder nichts).
+Geprueft: php -l; RP_PLACES_V101209_SCHEMA_TEST.php jetzt 65 Pruefungen (13 neu); Tests 1.10.206/207/208 laufen weiter. Nicht geprueft: echte Seite nach Installation.
+Rollback: Places 1.10.209 oder 1.10.208 neu installieren.

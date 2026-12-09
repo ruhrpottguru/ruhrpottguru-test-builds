@@ -1,0 +1,4 @@
+Places 1.10.211
+- Katalog-Pruefung stuft einen bereits freigegebenen Status 'ready' nie mehr auf 'validation_failed' herab (stoppte Event-Laeufe und Ampel).
+- Refresh schaltet keine Orte mehr als 'source_missing' ab, wenn das Ergebnis unter 60 % der bisher aktiven Orte der Kommune liegt (min. 20 aktive Orte). Hinweis in Option rg_places_missing_guard_v101211 und in der Ampel.
+- Sonst unveraendert gegenueber 1.10.210. Rollback: 1.10.210-ZIP.
