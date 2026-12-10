@@ -1,0 +1,5 @@
+Places 1.10.212
+- Ein Ort wird erst als 'source_missing' abgeschaltet, wenn er in 3 vollstaendigen Refresh-Laeufen hintereinander im OSM-Ergebnis fehlt.
+- Zaehler je Kommune in Option rg_places_miss_v101212_<slug> (keine Schema-Aenderung). Taucht ein Ort wieder auf, faellt sein Zaehler weg.
+- Schutz aus 1.10.211 (unter 60 % der aktiven Orte: nichts abschalten) bleibt unveraendert.
+- Rollback: 1.10.211-ZIP.

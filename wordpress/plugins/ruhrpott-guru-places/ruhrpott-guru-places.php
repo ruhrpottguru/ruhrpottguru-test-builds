@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RuhrpottGuru Places Backend
  * Description: Persistenter Places-Katalog für Food, Highlights, Kultur und Aktivitäten sowie Spezial-Inventare für Büdchen und „Hier geht’s um die Wurst“ in der Metropole Ruhr. OSM wird nur für Import/Sync verwendet; Besucher lesen aus MySQL. Mit automatischem OSM-Rollback bis der Katalog vollständig validiert ist.
- * Version: 1.10.211
+ * Version: 1.10.212
  * Author: RuhrpottGuru
  * License: GPL-2.0-or-later
  */
@@ -179,7 +179,7 @@ final class RuhrpottGuru_Places_Backend {
     // 0-14 Tage alle 4 Stunden, 0-90 Tage taeglich, kompletter 0-365-Tage-
     // Master woechentlich. Laufende Master-/Supplemental-Wellen werden nie
     // abgebrochen; der Dispatcher wartet, bis der Event-Importpfad frei ist.
-    const VERSION = '1.10.211';
+    const VERSION = '1.10.212';
     const ACTIVITY_V2_SPEC_VERSION = '1.4';
     const SCHEMA_VERSION = '1.10.129';
     const OPTION_STATUS = 'rg_places_status';
@@ -6918,17 +6918,36 @@ final class RuhrpottGuru_Places_Backend {
         $now = current_time('mysql', true);
         // Only a fully successful municipality snapshot may hide objects that disappeared
         // from the current relevant OSM set. Partial/failed syncs never call this method.
-        return (int) $wpdb->query($wpdb->prepare(
-            "UPDATE $places p
-             SET p.active=0,p.lifecycle_status='source_missing',p.updated_at=%s
+        // 1.10.212: Ein Ort wird erst abgeschaltet, wenn er in 3 vollstaendigen Laeufen
+        // hintereinander fehlt. Der Zaehler liegt in einer Option je Kommune (keine Schema-Aenderung).
+        $ids = $wpdb->get_col($wpdb->prepare(
+            "SELECT p.id FROM $places p
              WHERE p.municipality_slug=%s
                AND p.active=1
                AND NOT EXISTS (
                    SELECT 1 FROM $sources s
                    WHERE s.place_id=p.id AND s.source_type='osm' AND s.last_seen_at >= %s
                )",
-            $now, $municipality_slug, $sync_started_at
+            $municipality_slug, $sync_started_at
         ));
+        $opt = 'rg_places_miss_v101212_' . sanitize_key((string)$municipality_slug);
+        $prev = get_option($opt, array()); if (!is_array($prev)) $prev = array();
+        $next = array(); $off = array();
+        foreach ((array)$ids as $id) {
+            $id = (int)$id; if ($id <= 0) continue;
+            $count = (int)($prev[$id] ?? 0) + 1;
+            if ($count >= 3) $off[] = $id; else $next[$id] = $count;
+        }
+        if ($next) update_option($opt, $next, false); else delete_option($opt);
+        $changed = 0;
+        foreach (array_chunk($off, 200) as $chunk) {
+            $ph = implode(',', array_fill(0, count($chunk), '%d'));
+            $changed += (int) $wpdb->query($wpdb->prepare(
+                "UPDATE $places p SET p.active=0,p.lifecycle_status='source_missing',p.updated_at=%s WHERE p.active=1 AND p.id IN ($ph)",
+                array_merge(array($now), $chunk)
+            ));
+        }
+        return $changed;
     }
 
 
