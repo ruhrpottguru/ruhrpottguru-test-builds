@@ -1,0 +1,10 @@
+PottFuchs Parken 0.1.0 (11.12.2026) - Schritt 1 des Konzepts "Parken in der Nähe"
+
+Inhalt: neue Tabelle {prefix}rg_parking, Import aus JSON-Dateien, Verwaltungsseite (Werkzeuge > PottFuchs Parken), Funktion pf_parken_nearby() für die spätere Anzeige.
+Mitgeliefert: data/essen.json (566 Einträge: 64 Parkhäuser/Tiefgaragen, 502 Flächenparkplätze), Filter "strict-v1", OpenStreetMap-Stand 11.12.2026.
+
+NICHT enthalten: Anzeige für Besucher, REST, App, Suche. Keine Änderung an rg_places, Theme oder Places-Plugin.
+
+Weitere Städte: JSON-Datei im gleichen Format (city, municipality_slug, items mit t,i,k,n,la,lo,c,a) per FTP nach wp-content/uploads/pottfuchs-parken/ legen, dann auf der Verwaltungsseite "Einlesen".
+
+Rollback: Plugin deaktivieren und löschen. Die Tabelle bleibt unschädlich liegen. Nur auf ausdrücklichen Wunsch entfernen: DROP TABLE {prefix}rg_parking.

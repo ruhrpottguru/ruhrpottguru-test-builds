@@ -1,0 +1,3 @@
+be8e438106d9ac052001e9e18d8b90d677f8952ad0f925a2d30fd1735ee34c5b  pottfuchs-parken-0.1.0.zip
+2b4abd8f7ad6c3c6be87e6e6feabcd5b699969b7f9c3613a91c3a5a2f73cced0  source/pottfuchs-parken.php
+41292861397a9abf5d82ec3ab39586687c4fb69d432e39efd951d68843df426b  source/data/essen.json
