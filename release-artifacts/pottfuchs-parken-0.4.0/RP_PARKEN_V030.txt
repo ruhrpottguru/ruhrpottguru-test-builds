@@ -1,0 +1,8 @@
+PottFuchs Parken 0.3.0 (11.12.2026)
+Neu: Block "Parken in der Nähe" auf der serverseitigen Ortsseite (Google/Direkteinstieg). Voraussetzung: Places 1.10.213 (Filter rg_place_extra_html_v101213).
+Inhalt: bis zu 3 nächste Parkmöglichkeiten im Umkreis 800 m, NUR nach Entfernung sortiert (Parkhäuser und Flächen gemischt, Parkhäuser ohne Zugangsangabe werden gezeigt). Name oder Ersatztext, Entfernung, Routenlink per Koordinaten. Keine Preise, Zeiten, Plätze. Hinweis "© OpenStreetMap-Mitwirkende" am Block.
+Zwischenspeicher 12 Stunden je Ort. Kill-Schalter: add_filter('pf_parken_ssr','__return_false'). Anpassbar: pf_parken_radius_m, pf_parken_limit.
+Nicht enthalten: Besucher-Layer (React), Android-App, Suchkarte.
+Rollback: Plugin 0.2.0 neu installieren (Daten bleiben), Places auf 1.10.212 zurück.
+
+0.4.0 (11.12.2026): neue öffentliche Abfrage GET /wp-json/pottfuchs/v1/parken?lat=..&lng=.. für den Seiten-Layer (Theme 353.15.0). Eigene Route, 12 h Zwischenspeicher (Koordinaten auf 4 Stellen gerundet), gibt keine Platzzahlen aus. Kill-Schalter: pf_parken_rest.

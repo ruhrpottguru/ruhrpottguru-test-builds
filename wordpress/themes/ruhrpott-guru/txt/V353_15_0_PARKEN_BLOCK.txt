@@ -1,0 +1,4 @@
+Theme 353.15.0 - Block "Parken in der Naehe" im Besucher-Layer (11.12.2026)
+Basis: 353.14.0 (identisch mit GitHub-Stand). Neu: src/react-app/place-parking.js (eigene Datei), eine Zeile in components.js (vor dem Bildnachweis), Einbindung in functions.php, Versionsnummer.
+Daten: GET pottfuchs/v1/parken (Plugin PottFuchs Parken >= 0.4.0). Ohne Plugin/Treffer: kein Block. Keine Aenderung an Suche, Ranking, Filtern, REST-Vertraegen, App.
+Rollback: Theme 353.14.0 neu installieren.

@@ -1136,8 +1136,9 @@ function ruhrpott_guru_scripts() {
     wp_enqueue_script('rpg-react-api', $uri . 'api.js', array('rpg-react-runtime'), $version('api.js'), true);
     wp_enqueue_script('rpg-react-location', $uri . 'location.js', array('rpg-react-runtime','rpg-react-api'), $version('location.js'), true);
     wp_enqueue_script('rpg-react-components', $uri . 'components.js', array('rpg-react-runtime','rpg-react-api'), $version('components.js'), true);
+    wp_enqueue_script('rpg-react-place-parking', $uri . 'place-parking.js', array('rpg-react-components'), $version('place-parking.js'), true);
     wp_enqueue_script('rpg-react-place-events', $uri . 'place-events.js', array('rpg-react-components'), $version('place-events.js'), true);
-    wp_enqueue_script('rpg-react-views', $uri . 'views.js', array('rpg-react-place-events','rpg-react-location'), $version('views.js'), true);
+    wp_enqueue_script('rpg-react-views', $uri . 'views.js', array('rpg-react-place-events','rpg-react-place-parking','rpg-react-location'), $version('views.js'), true);
 
     // Preserve this historic handle name deliberately: Places Backend uses it
     // only as an attachment point for its cache-reset inline script. The file

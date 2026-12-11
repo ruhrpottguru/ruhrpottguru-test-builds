@@ -1,0 +1,21 @@
+const fs=require('fs');
+global.window={};
+const React={useState:(v)=>[v,()=>{}],useEffect:()=>{}};
+const calls=[];
+window.RPGReact={h:(t,p,...c)=>({t,p,c}),React,api:{},Components:{},settings:{root:'https://x/wp-json/'}};
+window.fetch=global.fetch=(u)=>{calls.push(u);return Promise.resolve({ok:true,json:()=>Promise.resolve({items:[{kind:'garage',name:'G',lat:51.1,lng:7.2,distance_m:84}]})});};
+eval(fs.readFileSync(process.argv[2],'utf8').replace('(window)','(window)'));
+const R=window.RPGReact;let f=0;const ok=(c,m)=>{console.log(c?'OK   ':'FAIL ',m);if(!c)f++;};
+ok(R.parkingDistanceLabel(84)==='ca. 80 m','80 m');ok(R.parkingDistanceLabel(3)==='ca. 10 m','min 10');ok(R.parkingDistanceLabel(1250)==='ca. 1,3 km'||R.parkingDistanceLabel(1250)==='ca. 1,2 km','km');
+ok(R.parkingRouteUrl({lat:51.1,lng:7.2}).endsWith('51.1%2C7.2'),'route');
+(async()=>{
+ ok((await R.api.parkingForPlace({id:1,category:'events',coords:{lat:51,lng:7}})).length===0,'Event: kein Aufruf');
+ ok((await R.api.parkingForPlace({id:1,category:'food',coords:{lat:0,lng:0}})).length===0,'ohne Koordinaten: kein Aufruf');
+ ok(calls.length===0,'bisher keine Anfrage');
+ const r=await R.api.parkingForPlace({id:2,category:'food',coords:{lat:51.45131,lng:7.01429}});
+ ok(r.length===1&&calls.length===1&&calls[0].includes('pottfuchs/v1/parken?lat=51.4513&lng=7.0143'),'Anfrage + Rundung');
+ await R.api.parkingForPlace({id:3,category:'food',coords:{lat:51.45131,lng:7.01429}});
+ ok(calls.length===1,'Zwischenspeicher');
+ const el=R.Components.PlaceParking({item:{}});ok(el===null,'ohne Treffer: kein Block');
+ console.log(f?'FEHLER':'alle bestanden');process.exit(f?1:0);
+})();
