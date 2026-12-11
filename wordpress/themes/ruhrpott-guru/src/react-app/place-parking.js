@@ -26,7 +26,7 @@
     const linkCls='font-bold text-amber-300 underline underline-offset-2';
     return h('div',{className:'rpgx-place-parking '+(extraCls||'')+' p-3.5 bg-slate-950/60 rounded-2xl border border-slate-800'},
       h('h3',{className:'text-xs font-bold text-slate-400 uppercase tracking-wider'},title),
-      h('ul',{className:'flex flex-col gap-2 mt-2'},list.map((p,i)=>h('li',{key:i,className:'text-sm text-slate-200'},
+      h('ul',{className:'flex flex-col gap-2 mt-2'},list.map((p,i)=>h('li',{key:i,className:'text-base leading-snug text-slate-100'},
         (p.name?p.name+' · ':'')+(p.kind==='garage'?'Parkhaus/Tiefgarage':'Parkplatz')+' · '+RPG.parkingDistanceLabel(p.distance_m)+' entfernt · ',
         h('a',{href:RPG.parkingRouteUrl(p),target:'_blank',rel:'nofollow noopener noreferrer',className:linkCls},'Route')
       ))),

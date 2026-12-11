@@ -1,0 +1,1 @@
+Theme 353.16.1 (11.12.2026): Schrift der Parkeintraege (Ortsseite und Suchkarte) von text-sm auf text-base, etwas heller. Sonst unveraendert. Rollback: 353.16.0.
