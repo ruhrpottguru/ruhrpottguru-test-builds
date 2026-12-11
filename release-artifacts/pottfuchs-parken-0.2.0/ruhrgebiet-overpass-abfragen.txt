@@ -1,0 +1,23 @@
+PottFuchs Parken - Abfragen für das ganze Ruhrgebiet (53 Städte), 11.12.2026
+
+So geht's: Beide Adressen nacheinander im Browser öffnen. Die Seite lädt einige Minuten und zeigt dann Text oder startet einen Download. Speichern Sie jedes Ergebnis als Datei (Rechtsklick, "Speichern unter", oder Strg+S) und laden Sie beide Dateien im Chat hoch. Falls eine Datei zu groß ist: als ZIP packen.
+Bricht die Seite mit einer Fehlermeldung ab (Zeitüberschreitung, zu viele Anfragen): einige Minuten warten und noch einmal öffnen. Hilft das nicht, teile ich das Gebiet in Regionen.
+
+1) PARKPLÄTZE:
+https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%5Btimeout%3A300%5D%5Bmaxsize%3A1073741824%5D%3B%0Arel%5B%22boundary%22%3D%22administrative%22%5D%5B%22admin_level%22~%22%5E%286%7C8%29%24%22%5D%5B%22name%22~%22%5E%28Alpen%7CBergkamen%7CBochum%7CB%C3%B6nen%7CBottrop%7CBreckerfeld%7CCastrop-Rauxel%7CDatteln%7CDinslaken%7CDorsten%7CDortmund%7CDuisburg%7CEnnepetal%7CEssen%7CFr%C3%B6ndenberg%2FRuhr%7CGelsenkirchen%7CGevelsberg%7CGladbeck%7CHagen%7CHaltern%20am%20See%7CHamm%7CHamminkeln%7CHattingen%7CHerdecke%7CHerne%7CHerten%7CHolzwickede%7CH%C3%BCnxe%7CKamen%7CKamp-Lintfort%7CL%C3%BCnen%7CMarl%7CMoers%7CM%C3%BClheim%20an%20der%20Ruhr%7CNeukirchen-Vluyn%7COberhausen%7COer-Erkenschwick%7CRecklinghausen%7CRheinberg%7CSchermbeck%7CSchwelm%7CSchwerte%7CSelm%7CSonsbeck%7CSprockh%C3%B6vel%7CUnna%7CVoerde.%2A%7CWaltrop%7CWerne%7CWesel%7CWetter.%2A%7CWitten%7CXanten%29%24%22%5D%2851.05%2C6.2%2C51.95%2C8.2%29%3B%0Amap_to_area-%3E.c%3B%0Anwr%5B%22amenity%22%3D%22parking%22%5D%28area.c%29%3B%0Aout%20center%20tags%3B
+
+2) STADTGRENZEN:
+https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%5Btimeout%3A300%5D%3B%0Arel%5B%22boundary%22%3D%22administrative%22%5D%5B%22admin_level%22~%22%5E%286%7C8%29%24%22%5D%5B%22name%22~%22%5E%28Alpen%7CBergkamen%7CBochum%7CB%C3%B6nen%7CBottrop%7CBreckerfeld%7CCastrop-Rauxel%7CDatteln%7CDinslaken%7CDorsten%7CDortmund%7CDuisburg%7CEnnepetal%7CEssen%7CFr%C3%B6ndenberg%2FRuhr%7CGelsenkirchen%7CGevelsberg%7CGladbeck%7CHagen%7CHaltern%20am%20See%7CHamm%7CHamminkeln%7CHattingen%7CHerdecke%7CHerne%7CHerten%7CHolzwickede%7CH%C3%BCnxe%7CKamen%7CKamp-Lintfort%7CL%C3%BCnen%7CMarl%7CMoers%7CM%C3%BClheim%20an%20der%20Ruhr%7CNeukirchen-Vluyn%7COberhausen%7COer-Erkenschwick%7CRecklinghausen%7CRheinberg%7CSchermbeck%7CSchwelm%7CSchwerte%7CSelm%7CSonsbeck%7CSprockh%C3%B6vel%7CUnna%7CVoerde.%2A%7CWaltrop%7CWerne%7CWesel%7CWetter.%2A%7CWitten%7CXanten%29%24%22%5D%2851.05%2C6.2%2C51.95%2C8.2%29%3B%0Aout%20geom%3B
+
+--- Klartext der Abfragen (zur Kontrolle) ---
+1)
+[out:json][timeout:300][maxsize:1073741824];
+rel["boundary"="administrative"]["admin_level"~"^(6|8)$"]["name"~"^(Alpen|Bergkamen|Bochum|Bönen|Bottrop|Breckerfeld|Castrop-Rauxel|Datteln|Dinslaken|Dorsten|Dortmund|Duisburg|Ennepetal|Essen|Fröndenberg/Ruhr|Gelsenkirchen|Gevelsberg|Gladbeck|Hagen|Haltern am See|Hamm|Hamminkeln|Hattingen|Herdecke|Herne|Herten|Holzwickede|Hünxe|Kamen|Kamp-Lintfort|Lünen|Marl|Moers|Mülheim an der Ruhr|Neukirchen-Vluyn|Oberhausen|Oer-Erkenschwick|Recklinghausen|Rheinberg|Schermbeck|Schwelm|Schwerte|Selm|Sonsbeck|Sprockhövel|Unna|Voerde.*|Waltrop|Werne|Wesel|Wetter.*|Witten|Xanten)$"](51.05,6.2,51.95,8.2);
+map_to_area->.c;
+nwr["amenity"="parking"](area.c);
+out center tags;
+
+2)
+[out:json][timeout:300];
+rel["boundary"="administrative"]["admin_level"~"^(6|8)$"]["name"~"^(Alpen|Bergkamen|Bochum|Bönen|Bottrop|Breckerfeld|Castrop-Rauxel|Datteln|Dinslaken|Dorsten|Dortmund|Duisburg|Ennepetal|Essen|Fröndenberg/Ruhr|Gelsenkirchen|Gevelsberg|Gladbeck|Hagen|Haltern am See|Hamm|Hamminkeln|Hattingen|Herdecke|Herne|Herten|Holzwickede|Hünxe|Kamen|Kamp-Lintfort|Lünen|Marl|Moers|Mülheim an der Ruhr|Neukirchen-Vluyn|Oberhausen|Oer-Erkenschwick|Recklinghausen|Rheinberg|Schermbeck|Schwelm|Schwerte|Selm|Sonsbeck|Sprockhövel|Unna|Voerde.*|Waltrop|Werne|Wesel|Wetter.*|Witten|Xanten)$"](51.05,6.2,51.95,8.2);
+out geom;

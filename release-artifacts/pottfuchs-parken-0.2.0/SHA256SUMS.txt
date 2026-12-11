@@ -1,0 +1,4 @@
+33dc8caf5ebf6f23e566c17f01ea96d590165e595701db966459cb0f174be04a  pottfuchs-parken-0.2.0.zip
+b69ba5369373c9afb885317c86c831530cecb60ca1d8b5aec1b8fefeebdb0892  source/pottfuchs-parken.php
+41292861397a9abf5d82ec3ab39586687c4fb69d432e39efd951d68843df426b  source/data/essen.json
+4a02ae07273ca7be8a472fd6ea835f39479b70ff3ae48537a66f163898963a59  tools/build_ruhr_json.py
