@@ -1,0 +1,4 @@
+Places 1.10.214 - Erweiterungsfilter auch fuer Veranstaltungsseiten (11.12.2026)
+Basis: 1.10.213. Aenderung: Die serverseitige Veranstaltungsseite ruft (nur bei vorhandenem Veranstaltungsort) den Filter rg_place_extra_html_v101213 mit Kategorie "events" auf und gibt dessen Ergebnis aus (bisher wurde extra_html bei Events nie befuellt/ausgegeben). Ohne Filter-Nutzer bleibt die Ausgabe gleich. Versionsnummer 1.10.214.
+Keine Aenderung an Klassifikation, Ranking, Filtern, REST, Sitemaps, Canonicals, Schema oder App.
+Rollback: 1.10.213.

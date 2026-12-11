@@ -1681,7 +1681,7 @@
             item.sourceTermsUrl?a({href:item.sourceTermsUrl,target:'_blank',rel:'noopener noreferrer',className:'inline-block text-xs font-bold text-amber-300 mt-2'},'Quellenbedingungen öffnen →'):null
           ):null,
           item.category!=='events'&&RPG.Components.PlaceEvents?h(RPG.Components.PlaceEvents,{key:item.id,item,onNavigate}):null,
-          item.category!=='events'&&RPG.Components.PlaceParking?h(RPG.Components.PlaceParking,{key:'park'+item.id,item}):null,
+          RPG.Components.PlaceParking?h(RPG.Components.PlaceParking,{key:'park'+item.id,item}):null,
           item.category!=='events'?h(CommunityStories,{item,onWrite:()=>setCommunityStoryOpen(true)}):null,
           communityStoryOpen?h(CommunityStoryForm,{item,onClose:()=>setCommunityStoryOpen(false)}):null,
           item.category!=='events'?div({className:'rpgx-place-community'},h('h3',null,'Gemeinsam fürs Revier'),button({type:'button',className:'rpgx-report-item',onClick:()=>{setContributionMode('full');setContributionOpen(true);}},'Daten ergänzen oder Bild hochladen')):button({type:'button',className:'rpgx-report-item',onClick:()=>window.dispatchEvent(new CustomEvent('rpg:feedback-item',{detail:{title:item.title,id:item.id}}))},'Stimmt hier etwas nicht?'),

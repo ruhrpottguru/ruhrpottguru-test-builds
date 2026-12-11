@@ -13,7 +13,9 @@
   };
   RPG.parkingRouteUrl=function(p){return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.lat+','+p.lng);};
   RPG.api.parkingForPlace=function(item){
-    if(!item||item.category==='events'||!validCoords(item.coords)||!RPG.settings||!RPG.settings.root)return Promise.resolve([]);
+    if(!item||!validCoords(item.coords)||!RPG.settings||!RPG.settings.root)return Promise.resolve([]);
+    // Events nur mit benanntem Veranstaltungsort (sonst koennten die Koordinaten nur die Stadtmitte sein).
+    if(item.category==='events'&&!String(item.subtitle||'').trim())return Promise.resolve([]);
     const lat=Number(item.coords.lat).toFixed(4),lng=Number(item.coords.lng).toFixed(4),key=lat+','+lng;
     const hit=cache.get(key);
     if(hit)return hit;

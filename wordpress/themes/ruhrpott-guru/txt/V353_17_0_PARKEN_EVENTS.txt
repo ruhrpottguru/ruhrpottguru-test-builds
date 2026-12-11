@@ -1,0 +1,1 @@
+Theme 353.17.0 (11.12.2026): Block "Parken in der Naehe" auch auf Event-Detailseiten im Besucher-Layer, wenn der Event einen benannten Veranstaltungsort und Koordinaten hat. Sonst unveraendert. Rollback: 353.16.1.
