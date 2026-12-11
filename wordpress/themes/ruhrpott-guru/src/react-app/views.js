@@ -1998,6 +1998,7 @@
     return h('main',{className:'rpgx-main rpgx-search-page'},
       h('section',{className:'rpgx-search-hero'},h('span',{className:'rpgx-search-kicker'},'ALLES IM REVIER'),h('h1',null,'Suche'),h('p',null,'Durchsuche Events, Orte, Kategorien, Specials, Künstler und Beiträge im gesamten Ruhrgebiet.'),
         h('form',{className:'rpgx-search-page-form',onSubmit:submit},h('input',{type:'search',value:query,onChange:e=>setQuery(e.target.value),placeholder:'z. B. Lisa Feller, Zollverein, Currywurst …',autoFocus:true}),h('button',{type:'submit'},'Suchen'))),
+      RPG.Components.SearchParking?h(RPG.Components.SearchParking,{query:executedQuery,location}):null,
       state.loading?h('div',{className:'rpgx-loading'},'PottFuchs durchsucht das Revier …'):state.error?h('div',{className:'rpgx-error'},state.error):executedQuery&&state.total===0?h('div',{className:'rpgx-smart-empty'},h('strong',null,'Keine Treffer gefunden.'),h('p',null,'Versuche einen Namen, Ort, Künstler oder ein Stichwort.')):h('div',{className:'rpgx-search-groups'},
         executedQuery?h('div',{className:'rpgx-search-summary'},h('strong',null,state.total+' Treffer'),h('span',null,' für „'+executedQuery+'“')):null,
         SEARCH_GROUPS.map(([key,label])=>{const arr=state.groups[key]||[];if(!arr.length)return null;return h('section',{className:'rpgx-search-group',key},h('div',{className:'rpgx-search-group-head'},h('h2',null,label),h('span',null,arr.length)),h('div',{className:'rpgx-search-result-list'},arr.map((r,i)=>resultCard(r,key+':'+i))));})

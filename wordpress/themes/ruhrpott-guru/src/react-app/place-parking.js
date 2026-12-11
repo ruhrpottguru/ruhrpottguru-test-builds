@@ -22,17 +22,10 @@
     cache.set(key,promise);
     return promise;
   };
-  function PlaceParking({item}){
-    const [list,setList]=useState([]);
-    useEffect(()=>{
-      let live=true;setList([]);
-      RPG.api.parkingForPlace(item).then(r=>{if(live)setList(r);});
-      return ()=>{live=false;};
-    },[item&&item.id,item&&item.coords&&item.coords.lat,item&&item.coords&&item.coords.lng]);
-    if(!list.length)return null;
+  function renderParking(list,title,extraCls){
     const linkCls='font-bold text-amber-300 underline underline-offset-2';
-    return h('div',{className:'rpgx-place-parking p-3.5 bg-slate-950/60 rounded-2xl border border-slate-800'},
-      h('h3',{className:'text-xs font-bold text-slate-400 uppercase tracking-wider'},'Parken in der Nähe'),
+    return h('div',{className:'rpgx-place-parking '+(extraCls||'')+' p-3.5 bg-slate-950/60 rounded-2xl border border-slate-800'},
+      h('h3',{className:'text-xs font-bold text-slate-400 uppercase tracking-wider'},title),
       h('ul',{className:'flex flex-col gap-2 mt-2'},list.map((p,i)=>h('li',{key:i,className:'text-sm text-slate-200'},
         (p.name?p.name+' · ':'')+(p.kind==='garage'?'Parkhaus/Tiefgarage':'Parkplatz')+' · '+RPG.parkingDistanceLabel(p.distance_m)+' entfernt · ',
         h('a',{href:RPG.parkingRouteUrl(p),target:'_blank',rel:'nofollow noopener noreferrer',className:linkCls},'Route')
@@ -41,5 +34,30 @@
         h('a',{href:'https://www.openstreetmap.org/copyright',target:'_blank',rel:'noopener noreferrer',className:linkCls},'OpenStreetMap-Mitwirkende'))
     );
   }
+  function useParking(item){
+    const [list,setList]=useState([]);
+    const lat=item&&item.coords?item.coords.lat:null,lng=item&&item.coords?item.coords.lng:null;
+    useEffect(()=>{
+      let live=true;setList([]);
+      RPG.api.parkingForPlace(item).then(r=>{if(live)setList(r);});
+      return ()=>{live=false;};
+    },[item&&item.id,lat,lng]);
+    return list;
+  }
+  function PlaceParking({item}){
+    const list=useParking(item);
+    return list.length?renderParking(list,'Parken in der Nähe',''):null;
+  }
+  // Suchbegriffe, die ausdrücklich Parken meinen. Das einzelne Wort "Park" (Westpark, Park Zollverein) zählt NICHT.
+  const PARK_QUERY=/(^|\s)(parken|parkplatz|parkplätze|parkplaetze|parkhaus|parkhäuser|parkhaeuser|parkmöglichkeit\w*|parkmoeglichkeit\w*|parkgarage\w*|parkdeck\w*|tiefgarage\w*|parkfläche\w*)(\s|$)/i;
+  RPG.isParkingQuery=function(q){return PARK_QUERY.test(String(q||'').trim());};
+  // Karte über den Suchtreffern; die Treffer selbst bleiben unverändert.
+  function SearchParking({query,location}){
+    const active=RPG.isParkingQuery(query);
+    const place=active&&location&&Number.isFinite(Number(location.lat))&&Number.isFinite(Number(location.lng))?{id:'search',category:'search',coords:{lat:Number(location.lat),lng:Number(location.lng)}}:null;
+    const list=useParking(place);
+    return place&&list.length?renderParking(list,'Parken in deiner Nähe','rpgx-search-parking mb-4'):null;
+  }
   RPG.Components.PlaceParking=PlaceParking;
+  RPG.Components.SearchParking=SearchParking;
 })(window);

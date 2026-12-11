@@ -1,0 +1,1 @@
+Theme 353.16.0 (11.12.2026): Suchkarte "Parken in deiner Naehe" auf der Suchseite bei Begriffen wie parken, parkplatz, parkhaus, tiefgarage (nicht bei "Park"). Karte steht ueber den Treffern; Suchanfrage, Treffer, Ranking, Filter unveraendert. Standort = gewaehlter/ermittelter Standort der Seite. Daten: pottfuchs/v1/parken (Parken >= 0.4.0). Rollback: 353.15.1.
