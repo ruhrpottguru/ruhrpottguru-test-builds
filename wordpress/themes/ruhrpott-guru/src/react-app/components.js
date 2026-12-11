@@ -1681,12 +1681,12 @@
             item.sourceTermsUrl?a({href:item.sourceTermsUrl,target:'_blank',rel:'noopener noreferrer',className:'inline-block text-xs font-bold text-amber-300 mt-2'},'Quellenbedingungen öffnen →'):null
           ):null,
           item.category!=='events'&&RPG.Components.PlaceEvents?h(RPG.Components.PlaceEvents,{key:item.id,item,onNavigate}):null,
+          item.category!=='events'&&RPG.Components.PlaceParking?h(RPG.Components.PlaceParking,{key:'park'+item.id,item}):null,
           item.category!=='events'?h(CommunityStories,{item,onWrite:()=>setCommunityStoryOpen(true)}):null,
           communityStoryOpen?h(CommunityStoryForm,{item,onClose:()=>setCommunityStoryOpen(false)}):null,
           item.category!=='events'?div({className:'rpgx-place-community'},h('h3',null,'Gemeinsam fürs Revier'),button({type:'button',className:'rpgx-report-item',onClick:()=>{setContributionMode('full');setContributionOpen(true);}},'Daten ergänzen oder Bild hochladen')):button({type:'button',className:'rpgx-report-item',onClick:()=>window.dispatchEvent(new CustomEvent('rpg:feedback-item',{detail:{title:item.title,id:item.id}}))},'Stimmt hier etwas nicht?'),
           contributionOpen?h(ContributionForm,{item,intent:contributionMode,onClose:()=>setContributionOpen(false)}):null,
           tags.length?div({className:'rpgx-detail-tag-section'},h('h3',{className:'text-xs font-bold text-slate-400 uppercase tracking-wider mb-2'},'Mehr davon entdecken'),div({className:'rpgx-detail-tag-list'},tags.map(v=>tagFilterActive?button({key:v,type:'button',className:'rpgx-detail-tag-filter',onClick:()=>onTagFilter(item,v),'aria-label':'Mehr '+v+' in '+categoryTitle+' anzeigen'},span(null,v),span({'aria-hidden':'true',className:'rpgx-detail-tag-arrow'},'→')):span({key:v,className:'rpgx-detail-tag-static'},v)))):null,
-          item.category!=='events'&&RPG.Components.PlaceParking?h(RPG.Components.PlaceParking,{key:'park'+item.id,item}):null,
           item.category!=='events'?h(ImageAttribution,{item,image}):null,
         )
       ),
