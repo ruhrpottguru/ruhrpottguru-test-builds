@@ -1,0 +1,5 @@
+Places 1.10.213 - Erweiterungsfilter fuer die serverseitige Ortsseite (11.12.2026)
+Basis: 1.10.212 (ZIP SHA-256 838503c525066401fcb84a9effee35f3b3ef54e152be13f2bb363d53768c477f, Hauptdatei be79797f1515bd3d0fcc0a3fa89075c505c9fbb296cd14e92984d5ab58cf6cb3).
+Einzige Aenderung: In der serverseitigen Ortsseite (nicht Veranstaltungen) laeuft der fertige Zusatzabschnitt (extra_html) einmal durch den Filter rg_place_extra_html_v101213 (Argumente: html, Orts-Zeile, Kategorie, Stadt). Ohne Filter-Nutzer bleibt die Ausgabe byte-gleich. Daneben Versionsnummer 1.10.213.
+Zweck: Das Plugin PottFuchs Parken (0.3.0) haengt darueber den Block "Parken in der Naehe" an. Keine Aenderung an Klassifikation, Ranking, Filtern, REST, Sitemaps, Canonicals, Schema oder App.
+Rollback: 1.10.212 (oder 1.10.211) neu installieren.
