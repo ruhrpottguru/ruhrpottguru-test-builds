@@ -1,0 +1,4 @@
+Places 1.10.215 - Keine "00:00" mehr ohne bekannte Uhrzeit (24.12.2026)
+Basis: 1.10.214. Aenderung: Veranstaltungsseite, Teilen-Text und Terminkarten zeigen bei ganztaegigen Terminen bzw. Beginn 00:00 (deutsche Zeit) nur das Datum. Die Umrechnung UTC -> Europe/Berlin (seit 1.10.192) bleibt.
+Nicht geaendert: Daten, Import, Zeitzone, REST, Schema, Sitemaps, Theme, App. Die Vorschaubeschreibung fuer Suchmaschinen aus WPCode #4102 liegt nicht im Repo und ist nicht angepasst.
+Rollback: 1.10.214.

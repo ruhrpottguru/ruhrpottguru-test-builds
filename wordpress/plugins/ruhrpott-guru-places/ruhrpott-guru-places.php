@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RuhrpottGuru Places Backend
  * Description: Persistenter Places-Katalog für Food, Highlights, Kultur und Aktivitäten sowie Spezial-Inventare für Büdchen und „Hier geht’s um die Wurst“ in der Metropole Ruhr. OSM wird nur für Import/Sync verwendet; Besucher lesen aus MySQL. Mit automatischem OSM-Rollback bis der Katalog vollständig validiert ist.
- * Version: 1.10.214
+ * Version: 1.10.215
  * Author: RuhrpottGuru
  * License: GPL-2.0-or-later
  */
@@ -179,7 +179,7 @@ final class RuhrpottGuru_Places_Backend {
     // 0-14 Tage alle 4 Stunden, 0-90 Tage taeglich, kompletter 0-365-Tage-
     // Master woechentlich. Laufende Master-/Supplemental-Wellen werden nie
     // abgebrochen; der Dispatcher wartet, bis der Event-Importpfad frei ist.
-    const VERSION = '1.10.214';
+    const VERSION = '1.10.215';
     const ACTIVITY_V2_SPEC_VERSION = '1.4';
     const SCHEMA_VERSION = '1.10.129';
     const OPTION_STATUS = 'rg_places_status';
@@ -3188,16 +3188,18 @@ final class RuhrpottGuru_Places_Backend {
     private function event_when_berlin_v101192($value, $row=array()) {
         $value = trim((string)$value);
         if ($value === '') return '';
-        if (!empty($row['all_day'])) {
-            $ts = strtotime($value);
-            return $ts ? wp_date('j. F Y · H:i', $ts) : '';
-        }
         try {
+            // 1.10.215: Ohne bekannte Uhrzeit (ganztaegig oder 00:00 deutscher Zeit) nur das Datum zeigen.
+            $allDay = !empty($row['all_day']);
             $zone = trim((string)($row['_rpg_visitor_timezone'] ?? ''));
             $from = new DateTimeZone($zone !== '' ? $zone : 'UTC');
             $dt = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $value, $from);
             if (!($dt instanceof DateTimeImmutable)) return '';
-            return wp_date('j. F Y · H:i', $dt->getTimestamp(), new DateTimeZone('Europe/Berlin'));
+            $berlin = new DateTimeZone('Europe/Berlin');
+            // Ganztaegig mit 00:00 gespeichert ist ein reines Datum: nicht umrechnen.
+            if ($allDay && substr($value, 11) === '00:00:00') return wp_date('j. F Y', $dt->getTimestamp(), $from);
+            $noTime = $allDay || $dt->setTimezone($berlin)->format('H:i') === '00:00';
+            return wp_date($noTime ? 'j. F Y' : 'j. F Y · H:i', $dt->getTimestamp(), $berlin);
         } catch (Throwable $e) {
             return '';
         }
@@ -3814,7 +3816,8 @@ final class RuhrpottGuru_Places_Backend {
                             ? 'Läuft bis ' . $end_utc->setTimezone($berlin)->format('d.m.Y')
                             : 'Ab ' . $start_utc->setTimezone($berlin)->format('d.m.Y');
                     } else {
-                        $card['start_label'] = $start_utc->setTimezone($berlin)->format('d.m.Y · H:i') . ' Uhr';
+                        $local = $start_utc->setTimezone($berlin);
+                        $card['start_label'] = $local->format('H:i') === '00:00' ? $local->format('d.m.Y') : $local->format('d.m.Y · H:i') . ' Uhr';
                     }
                     $corrected[$card['id']] = $card; // one card per canonical detail page
                 }
